@@ -1,4 +1,7 @@
-"""End-to-End Orchestration Pipeline combining CV Band-Shift Extraction, Technical QC, Bio DB Lookup, and LLM Reasoning."""
+"""v2.0 End-to-End Orchestration Pipeline:
+Layer 1A (CV Densitometry & 2D Morphology) -> Layer 1B (5-Class Unusual Pattern & Anomaly Discovery + QC)
+-> Layer 2 (Multi-Provider Multimodal Biological Triage & Hypothesis Engine).
+"""
 
 from __future__ import annotations
 
@@ -7,6 +10,7 @@ from typing import Optional
 
 import matplotlib.pyplot as plt
 
+from .anomaly import discover_unusual_patterns
 from .bio_context import gather_external_bio_context
 from .qc import evaluate_cross_blot_qc, evaluate_single_blot_qc
 from .reasoning import ProviderName, generate_biological_report
@@ -26,7 +30,7 @@ def extract_blot_evidence(
     enable_network_bio_lookup: bool = False,
     diagnostic_output_dir: Optional[str | Path] = None,
 ) -> tuple[BlotEvidencePayload, list[plt.Figure]]:
-    """Run Layer 1 (deterministic CV band-shift detection + technical QC) across all blots."""
+    """Run Layer 1A (CV densitometry & 2D morphology) + Layer 1B (5-class anomaly scanner & technical QC)."""
     analyses: list[SingleBlotAnalysis] = []
     figures: list[plt.Figure] = []
 
@@ -42,6 +46,12 @@ def extract_blot_evidence(
         figures.append(fig)
 
     cross_qc = evaluate_cross_blot_qc(blots, analyses)
+    unusual_patterns, expectation_check, bio_surprise, artifact_risk = discover_unusual_patterns(
+        experiment=experiment,
+        blots=blots,
+        analyses=analyses,
+    )
+
     target_protein = blots[0].target_protein if blots else "Ubiquitin"
     bio_notes = gather_external_bio_context(
         target_protein=target_protein,
@@ -50,8 +60,13 @@ def extract_blot_evidence(
     )
 
     payload = BlotEvidencePayload(
+        schema_version="2.0.0",
         experiment=experiment,
         blots=analyses,
+        unusual_patterns=unusual_patterns,
+        expectation_check=expectation_check,
+        overall_biological_surprise_score=bio_surprise,
+        overall_technical_artifact_risk=artifact_risk,
         cross_blot_qc_flags=cross_qc,
         external_bio_context=bio_notes,
     )
@@ -68,7 +83,7 @@ def run_wb_agent_pipeline(
     allow_offline_fallback: bool = True,
     diagnostic_output_dir: Optional[str | Path] = None,
 ) -> tuple[AgentAnalysisReport, list[plt.Figure]]:
-    """Execute full Layer 1 (CV + QC) -> Layer 2 (Multimodal Biological Hypothesis Agent) pipeline."""
+    """Execute full v2.0 Layer 1 (CV + 5-Class Anomaly Discovery) -> Layer 2 (Multimodal Bio-Hypothesis Agent)."""
     evidence, figures = extract_blot_evidence(
         experiment=experiment,
         blots=blots,

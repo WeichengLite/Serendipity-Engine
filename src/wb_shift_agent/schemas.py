@@ -1,13 +1,30 @@
-"""Pydantic data models for Western Blot inputs, technical metadata, CV BlotEvidence, and AI hypotheses.
+"""Pydantic v2.0 data models for Western Blot Unusual Pattern & Biological Anomaly Discovery.
 
-Designed so Phase 1 (CV + single-pass multimodal reasoning) outputs a clean `BlotEvidencePayload`
-that plugs directly into Phase 2 (multi-agent Generate -> Critique -> Rank biological reasoning).
+Covers:
+- Rich experimental metadata (cell line, perturbation, dose/time kinetics, expected textbook outcome, pre-WB protocol)
+- Layer 1A: Band-shift & lane densitometry (`SingleBlotAnalysis`)
+- Layer 1B: 5-Class Unusual Pattern & Anomaly Discovery (`UnusualPatternFinding`, `ExpectationCheckResult`)
+- Layer 2: Multi-provider multimodal biological triage & hypothesis generation (`AgentAnalysisReport`)
 """
 
 from __future__ import annotations
 
-from typing import Literal, Optional
+from typing import Literal, Optional, Union
 from pydantic import BaseModel, Field
+
+AnomalyTaxonomyClass = Literal[
+    "species_topology_anomaly",
+    "kinetics_dose_paradox",
+    "cross_blot_stoichiometric_paradox",
+    "expectation_violation_surprise",
+    "technical_artifact_anomaly",
+]
+
+AnomalyVerdict = Literal[
+    "unexpected_biology",
+    "technical_artifact",
+    "ambiguous_needs_control",
+]
 
 
 class LadderMarker(BaseModel):
@@ -23,13 +40,24 @@ class LadderMarker(BaseModel):
 
 
 class LaneSpec(BaseModel):
-    """Metadata for a single vertical lane in a Western blot."""
+    """Metadata for a single vertical lane, supporting categorical conditions AND quantitative dose/time series."""
 
     index: int = Field(..., ge=0, description="0-based left-to-right lane index")
-    label: str = Field(..., description="Short display label, e.g. 'Ctrl-1' or 'BRD1732-1'")
+    label: str = Field(..., description="Short display label, e.g. 'Ctrl-1', 'BRD1732-1', or '1.0 µM'")
     condition: str = Field(..., description="Experimental treatment condition, e.g. 'Control' or 'BRD1732'")
     is_control: bool = Field(default=False, description="True if this lane is a baseline/untreated control")
     replicate_id: str = Field(default="rep1", description="Replicate identifier, e.g. 'rep1', 'rep2'")
+    dose_value: Optional[float] = Field(
+        default=None,
+        ge=0.0,
+        description="Optional numeric dose concentration for dose-response kinetics / Hook-effect detection",
+    )
+    dose_unit: str = Field(default="µM", description="Concentration unit when dose_value is provided")
+    time_hours: Optional[float] = Field(
+        default=None,
+        ge=0.0,
+        description="Optional treatment time in hours for biphasic rebound / time-course paradox detection",
+    )
 
 
 class TechnicalProtocol(BaseModel):
@@ -75,6 +103,10 @@ class BlotInput(BaseModel):
     loading_control_image_path: Optional[str] = None
     loading_roi_box: Optional[tuple[float, float, float, float]] = None
     target_protein: str = Field(..., description="Target protein probed on this blot")
+    target_role: Literal["primary_target", "modified_form_or_ptm", "pathway_partner"] = Field(
+        default="primary_target",
+        description="Role of target protein in multi-blot comparisons (enables phospho-vs-total stoichiometry checks)",
+    )
     expected_canonical_kda: Optional[float] = Field(
         default=None,
         gt=0,
@@ -86,11 +118,11 @@ class BlotInput(BaseModel):
 
 
 class ExperimentContext(BaseModel):
-    """Biological, perturbation, and disease metadata shared across blots for the same scientific question."""
+    """Biological, perturbation, expectation, and disease metadata shared across blots."""
 
     scientific_question: str = Field(
         ...,
-        description="Core question uniting the blots, e.g. 'How does BRD1732 alter ubiquitin species in cells?'",
+        description="Core question uniting the blots, e.g. 'What unusual ubiquitin patterns does BRD1732 induce?'",
     )
     cell_line: str = Field(default="Human cancer cell line (e.g., MM.1S / HEK293T)", description="Cell line or tissue")
     cell_line_background: str = Field(
@@ -98,9 +130,24 @@ class ExperimentContext(BaseModel):
         description="Lineage, driver mutations, proteasome/UPS sensitivity, or baseline pathway state",
     )
     perturbation_name: str = Field(..., description="Compound, genetic perturbation, or stimulus (e.g., 'BRD1732')")
+    perturbation_mechanism_class: Literal[
+        "unknown_or_novel_small_molecule",
+        "degrader_or_protac_or_molecular_glue",
+        "enzyme_or_kinase_inhibitor",
+        "dub_or_protease_or_phosphatase_inhibitor",
+        "genetic_knockdown_or_knockout",
+        "activator_or_stressor",
+    ] = Field(
+        default="unknown_or_novel_small_molecule",
+        description="Perturbation class used to infer textbook baseline expectations when not explicitly specified",
+    )
     perturbation_details: str = Field(
         default="",
         description="Dose, treatment time, co-treatments, or known chemical class",
+    )
+    expected_textbook_outcome: str = Field(
+        default="",
+        description="Optional explicit hypothesis/expectation prior to seeing the blot (e.g. 'Monotonic target loss')",
     )
     targeted_disease: str = Field(
         default="Cancer / Ubiquitin-Proteasome System (UPS) dysregulation",
@@ -122,10 +169,19 @@ class DetectedBand(BaseModel):
     peak_height: float
     fwhm_y_norm: float = Field(..., description="Full width at half maximum in normalized gel height units")
     saturated_pixel_fraction: float = Field(default=0.0, description="Fraction of near-saturated pixels in peak ROI")
+    hollow_center_ratio: float = Field(
+        default=1.0,
+        description="Ratio of 2D band core signal to surrounding rim signal (< 0.74 indicates ECL burnout hollow band)",
+    )
+    void_puncture_fraction: float = Field(
+        default=0.0,
+        description="Fraction of localized near-zero void pixels embedded inside strong band interior (transfer bubble)",
+    )
     band_role: Literal[
         "canonical_species",
         "upshifted_species",
         "downshifted_cleavage_species",
+        "stacking_well_aggregate",
         "secondary_species",
     ] = "secondary_species"
 
@@ -138,10 +194,19 @@ class LaneMeasurement(BaseModel):
     condition: str
     is_control: bool
     replicate_id: str
+    dose_value: Optional[float] = None
+    dose_unit: str = "µM"
+    time_hours: Optional[float] = None
     loading_control_intensity: Optional[float] = None
     loading_norm_factor: float = 1.0
     total_lane_signal: float
     normalized_total_signal: float
+    well_origin_signal_fraction: float = Field(
+        default=0.0,
+        ge=0.0,
+        le=1.0,
+        description="Fraction of lane signal retained at top well/stacking boundary y_norm in [0.0, 0.08]",
+    )
     smear_index: float = Field(
         ...,
         ge=0.0,
@@ -151,6 +216,7 @@ class LaneMeasurement(BaseModel):
     bands: list[DetectedBand] = Field(default_factory=list)
     canonical_band_kda: Optional[float] = None
     canonical_band_y_norm: Optional[float] = None
+    canonical_band_fwhm: Optional[float] = None
     upper_to_canonical_ratio: Optional[float] = None
     lower_to_canonical_ratio: Optional[float] = None
     profile_y_norm: list[float] = Field(default_factory=list, description="Downsampled y grid for plotting")
@@ -180,14 +246,13 @@ class ConditionShiftSummary(BaseModel):
     upper_to_canonical_ratio_control: Optional[float] = None
     upper_to_canonical_ratio_treated: Optional[float] = None
     upper_ratio_delta: Optional[float] = None
-    canonical_mobility_shift_kda: Optional[float] = Field(
+    canonical_mobility_shift_kda: Optional[float] = None
+    canonical_mobility_shift_px: Optional[float] = None
+    canonical_fwhm_ratio: Optional[float] = Field(
         default=None,
-        description="Subtle apparent MW shift of the canonical band itself (treated minus control, in kDa)",
+        description="Treated vs control canonical band FWHM ratio (> 1.45 indicates micro-heterogeneity broadening)",
     )
-    canonical_mobility_shift_px: Optional[float] = Field(
-        default=None,
-        description="Subtle vertical shift of canonical band centroid in pixels (negative = shifted upward / higher MW)",
-    )
+    well_aggregate_delta: float = 0.0
     smear_index_delta: float = 0.0
     detected_shift_categories: list[str] = Field(default_factory=list)
     replicate_consistency_note: str = ""
@@ -199,6 +264,7 @@ class SingleBlotAnalysis(BaseModel):
     blot_id: str
     title: str
     target_protein: str
+    target_role: str = "primary_target"
     gel_type: str
     cropped_width_px: int
     cropped_height_px: int
@@ -209,21 +275,63 @@ class SingleBlotAnalysis(BaseModel):
     qc_flags: list[QCFlag] = Field(default_factory=list)
 
 
-class BlotEvidencePayload(BaseModel):
-    """Standardized intermediate JSON bridging Layer 1 (CV + QC) and Layer 2 (Biological Hypothesis Agents)."""
+class UnusualPatternFinding(BaseModel):
+    """v2.0 First-Class Unusual Pattern or Anomaly detected across 1D profiles, 2D morphology, kinetics, or blots."""
 
+    pattern_id: str
+    taxonomy_class: AnomalyTaxonomyClass
+    pattern_subtype: str = Field(..., description="Machine-readable subtype, e.g. 'hook_effect_bell_curve'")
+    title: str = Field(..., description="Human-readable pattern headline")
+    verdict: AnomalyVerdict = Field(
+        ...,
+        description="Triage classification: 'unexpected_biology', 'technical_artifact', or 'ambiguous_needs_control'",
+    )
+    surprise_score: float = Field(
+        ...,
+        ge=0.0,
+        le=1.0,
+        description="Normalized anomaly / biological-surprise magnitude from 0.0 to 1.0",
+    )
+    affected_blots: list[str] = Field(default_factory=list)
+    affected_lanes: list[str] = Field(default_factory=list)
+    quantitative_evidence: dict[str, Union[float, int, str]] = Field(default_factory=dict)
+    mechanistic_or_technical_interpretation: str
+    recommended_verification: str
+
+
+class ExpectationCheckResult(BaseModel):
+    """v2.0 Explicit comparison between expected textbook behavior and observed gel patterns."""
+
+    baseline_expectation: str
+    observed_reality: str
+    expectation_violated: bool
+    surprise_headline: str
+
+
+class BlotEvidencePayload(BaseModel):
+    """v2.0 Standardized intermediate JSON bridging Layer 1 (CV + Anomaly Discovery) and Layer 2 (Bio-Agents)."""
+
+    schema_version: str = "2.0.0"
     experiment: ExperimentContext
     blots: list[SingleBlotAnalysis]
+    unusual_patterns: list[UnusualPatternFinding] = Field(default_factory=list)
+    expectation_check: Optional[ExpectationCheckResult] = None
+    overall_biological_surprise_score: float = Field(default=0.0, ge=0.0, le=1.0)
+    overall_technical_artifact_risk: float = Field(default=0.0, ge=0.0, le=1.0)
     cross_blot_qc_flags: list[QCFlag] = Field(default_factory=list)
     external_bio_context: list[str] = Field(default_factory=list)
 
 
 class HypothesisItem(BaseModel):
-    """A testable biological hypothesis explaining the observed Western blot protein shift patterns."""
+    """A testable biological hypothesis explaining the observed unusual Western blot patterns."""
 
     rank: int
     title: str
-    shift_pattern_explained: str
+    unusual_patterns_explained: str = Field(
+        ...,
+        alias="shift_pattern_explained",
+        description="Which unusual patterns / anomalies / shifts this hypothesis accounts for",
+    )
     proposed_mechanism: str
     supporting_evidence_across_blots: list[str]
     technical_confounder_check: str
@@ -231,12 +339,20 @@ class HypothesisItem(BaseModel):
     decisive_next_experiments: list[str]
     literature_and_pathway_anchors: list[str] = Field(default_factory=list)
 
+    model_config = {"populate_by_name": True}
+
+    @property
+    def shift_pattern_explained(self) -> str:
+        return self.unusual_patterns_explained
+
 
 class AgentAnalysisReport(BaseModel):
-    """Final report combining structured CV BlotEvidence, cross-blot judgment, and biological hypotheses."""
+    """v2.0 Final report combining CV BlotEvidence, Unusual Pattern Triage, and Ranked Biological Hypotheses."""
 
+    report_version: str = "2.0.0"
     evidence: BlotEvidencePayload
     executive_summary: str
+    unusual_pattern_triage_summary: str = ""
     cross_blot_synthesis: str
     artifact_vs_biology_judgment: str
     hypotheses: list[HypothesisItem]

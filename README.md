@@ -1,84 +1,86 @@
-# WB-Shift-Agent 🧬
+# WB-Shift-Agent v2.0 🧬⚡
 
-**Multimodal Western Blot Protein-Shift Quantification, Technical QC, and Biological Hypothesis Generation Agent**
+**Western Blot Unusual Pattern, Protein-Shift & Biological Anomaly Discovery Engine**
 
-`WB-Shift-Agent` bridges **computer-vision gel densitometry** and **context-aware biological reasoning** (**Google Gemini Interactions API**, **OpenAI**, and **Anthropic Claude**, plus a deterministic zero-key offline synthesizer) to compare multiple Western blots addressing the same scientific question and propose testable mechanistic hypotheses.
+`WB-Shift-Agent` (**v2.0**) goes far beyond basic densitometry or simple band-shift counting: it combines **1D/2D computer-vision gel forensics**, **kinetic & cross-protocol anomaly detection**, and **multimodal biological reasoning** (**Google Gemini Interactions API**, **OpenAI**, and **Anthropic Claude**, plus a zero-key offline v2 synthesizer) to recognize *unusual patterns* on Western blots, separate **technical artifacts** from **unexpected biology**, and propose **testable mechanistic hypotheses**.
 
 ---
 
-## Architecture Overview
+## v2.0 System Architecture
 
 ```mermaid
-flowchart LR
-    A["Western Blot Images\n+ Loading Controls"] --> C["Layer 1: CV Shift Engine\n(Lane Profiles, Ladder log-MW,\nSub-Pixel Centroids, Smear Index)"]
-    B["Experiment & Pre-WB Metadata\n(Cell Line, Perturbation, Gel %,\nReducing/Boiling, Inhibitors, Disease)"] --> D["Technical QC & Artifact Check\n(Cross-Gel Synthesis)"]
+flowchart TD
+    A["Western Blot Images\n+ Loading Controls"] --> C["Layer 1A: 1D/2D CV Engine\n(Lane Profiles, Ladder log-MW, Sub-Pixel Centroids,\nWell-Origin Retention, 2D Hollow-Core & Bubble Forensics)"]
+    B["Rich Biological & Pre-WB Metadata\n(Cell Line, Perturbation, Dose/Time Series,\nGel %, Redox/Boiling, Inhibitors, Expected Outcome)"] --> D["Layer 1B: 5-Class Anomaly Scanner\n(Topology, Kinetics/Hook, Cross-Blot Paradox,\nExpectation Divergence, 2D Artifact Triage)"]
     C --> D
-    D --> E["BlotEvidencePayload JSON\n(Standardized Phase 1 -> 2 Schema)"]
+    D --> E["v2.0 BlotEvidencePayload JSON\n(Biological Surprise Score + Quarantined Artifacts)"]
     E --> F["Layer 2: Multimodal Bio-Reasoning\n(Gemini / OpenAI / Anthropic +\nUniProtKB & PubMed Grounding)"]
-    F --> G["Ranked Testable Hypotheses\n+ Decisive Validation Experiments"]
+    F --> G["Anomaly Triage + 3 Ranked Hypotheses\n+ Decisive Wet-Lab Validation Experiments"]
 ```
 
 ---
 
-## Real-World Demo Case: BRD1732 Ubiquitin Multi-Gel Comparison
+## 5-Class Unusual Pattern & Anomaly Taxonomy
 
-Included out of the box (`examples/brd1732/`) comparing two complementary Western blots for the same perturbation (**BRD1732 `●` vs. Control `○`**):
-
-![BRD1732 Source Western Blots](examples/brd1732/full_figure_brd1732.png)
-
-### Automated CV Band-Shift & Sub-Pixel Migration Extraction
-
-1. **Panel A (Left) — `4–12% Bis-Tris gradient gel` (+ GAPDH loading control):**
-   - Verifies equal GAPDH loading and quantifies enrichment of the **~17.5 kDa** upshifted Ubiquitin species (`upper/canonical ratio`: `0.136 → 0.478`, `Δ = +0.342`, total fold-change `1.61×`).
-
-![Gel 1 Diagnostic](outputs/brd1732_demo/brd1732_gel1_4_12_diagnostic.png)
-
-2. **Panel A (Right) — `12% Bis-Tris fixed-percentage gel` (4-lane biological replicates):**
-   - Reproducibly detects the **~15.9 kDa** upshifted Ubiquitin band across both BRD1732 replicates (`upper/canonical ratio`: `0.000 → 0.364`, `SD = 0.061`, total fold-change `1.62×`).
-   - Resolves a **subtle upward monomer mobility shift** on the ~8.6 kDa band (**`+0.29 kDa` / `-23.3 px`**) enabled by the higher 12% acrylamide density.
-
-![Gel 2 Diagnostic](outputs/brd1732_demo/brd1732_gel2_12pct_diagnostic.png)
-
-See the full sample output in [`outputs/brd1732_demo/hypothesis_report.md`](outputs/brd1732_demo/hypothesis_report.md) and [`outputs/brd1732_demo/blot_evidence.json`](outputs/brd1732_demo/blot_evidence.json).
+| # | Taxonomy Class | Detected Unusual Subtypes | Triage Verdict |
+|---|---|---|---|
+| **1** | **Species & Topology Anomalies** (`species_topology_anomaly`) | Stacking-gel / well insoluble aggregates, periodic poly-conjugate ladders (`ΔkDa` rungs), major covalent/PTM upshifts, sub-pixel `<1 kDa` monomer mobility shifts, proteolytic cleavage fragments, micro-heterogeneity smears | 🧬 Unexpected Biology |
+| **2** | **Dose & Time Kinetic Paradoxes** (`kinetics_dose_paradox`) | **Hook-effect bell/U-curves** (e.g., PROTAC high-dose rebound), **biphasic time-course rebounds** (feedback relief / transient pulses) | 🧬 Unexpected Biology |
+| **3** | **Cross-Blot & Stoichiometric Paradoxes** (`cross_blot_stoichiometric_paradox`) | **Protocol/gel-%-conditional species emergence** (e.g., `12%` vs `4–12%` Bis-Tris), systematic housekeeping loading-control shifts, modified-vs-total stoichiometry surges | 🧬 Unexpected Biology / 🔍 Needs Control |
+| **4** | **Expectation Violations** (`expectation_violation_surprise`) | Explicit divergence between expected textbook perturbation behavior and observed gel topology/kinetics | 🧬 Unexpected Biology |
+| **5** | **2D Technical Artifact Forensics** (`technical_artifact_anomaly`) | **ECL substrate-depletion burnout** ("hollow / ghost bands" mimicking doublets), **transfer air-bubble circular voids**, **thermal gel smiling** across outer lanes, detector clipping | 🛠️ Quarantined Technical Artifact |
 
 ---
 
-## Key Capabilities
+## 3 Built-In Discovery & Triage Benchmarks
 
-1. **Detects All 5 Classes of Protein Shifts:**
-   - **Major MW / PTM / Conjugate Upshifts** (e.g., `+8.5 kDa` monomeric Ubiquitin → di-Ubiquitin / covalent conjugate)
-   - **Subtle Electrophoretic Mobility Shifts** (sub-pixel centroid tracking resolving `<1 kDa` monomer adducts/phosphorylation on high-% gels)
-   - **Doublet / Upper-to-Canonical Species Ratios**
-   - **Lower-MW Cleavage / Truncation Fragments**
-   - **Poly-Modification / Degradation Smears & Total Expression Fold-Changes**
-2. **Cross-Blot Technical Protocol & Artifact Awareness:**
-   - Accounts for gel percentage differences (`4–12% Bis-Tris gradient` vs. `12% Bis-Tris`), reducing + boiling conditions, protease/phosphatase/DUB inhibitors, signal saturation, and housekeeping loading controls (`GAPDH`).
-3. **Multi-Provider Biological Reasoning + Phase 2 Ready:**
-   - Supports **Gemini** (`gemini-helium`, `gemini-4-neon`, `gemini-4-carbon`), **OpenAI** (`gpt-4o`, `gpt-4.1`, `o4-mini`), **Anthropic** (`claude-sonnet-4-5`, `claude-opus-4-5`), and **Offline Demo Mode** (works out of the box with zero API keys).
-   - Emits a clean `BlotEvidencePayload` JSON ready to feed into multi-agent hypothesis tournaments (`Biomni`, `ToolUniverse`, `open-ai-co-scientist`).
+### Case 1 (Real Wet-Lab Paper Data): `brd1732` — Multi-Gel Ubiquitin Shift & Gel-Conditional Monomer Adduct
+Compares two valid blots for **BRD1732 (`●`) vs. Control (`○`)**:
+- **`4–12% Bis-Tris gradient gel` (+ GAPDH):** Verifies equal loading and detects the **~17.5 kDa** covalent Ubiquitin dimer (`upper/canonical ratio`: `0.136 → 0.478`, `1.61×`).
+- **`12% Bis-Tris gel` (4-lane replicates):** Confirms replicate reproducibility (`1.62×`, `~15.9 kDa`) AND uncovers a **protocol-conditional `+0.29 kDa` (`-23.3 px`) upward monomer mobility shift** resolved selectively by the tighter 12% acrylamide matrix.
+
+![BRD1732 Source Blots](examples/brd1732/full_figure_brd1732.png)
+![Gel 1 Diagnostic](outputs/brd1732_demo/brd1732_gel1_4_12_diagnostic.png)
+![Gel 2 Diagnostic](outputs/brd1732_demo/brd1732_gel2_12pct_diagnostic.png)
+
+### Case 2 (Kinetic + Topology Paradox): `protac_hook` — PROTAC Hook Effect, Poly-Ub Ladder & Stacking Aggregate
+6-point log-dose titration (`0, 0.02, 0.1, 0.5, 2.5, 10 µM`) automatically discovering:
+- **Non-monotonic Hook Effect** (80% target clearance at `0.1–0.5 µM` followed by paradoxical rebound at `2.5–10 µM`),
+- **Mid-dose periodic poly-conjugate ladder** rungs, and
+- **High-dose SDS-resistant well/stacking-gel aggregate** trapping at `10 µM`.
+
+![PROTAC Hook & Aggregate Diagnostic](outputs/protac_hook_demo/protac_hook_blot_diagnostic.png)
+
+### Case 3 (Artifact vs. Biology Forensics): `artifact_triage` — Rescuing True Cleavage Amid ECL Burnout, Bubble Void & Gel Smiling
+Demonstrates mixed-blot forensics: quarantines an **ECL hollow-core burnout** in Lane 2 (`⚠`), a **transfer air-bubble puncture** in Lane 4 (`⚠`), and **parabolic thermal gel smiling** across outer lanes, while rescuing the genuine **~25 kDa regulated proteolytic cleavage fragment** in treated replicates.
+
+![Artifact vs Biology Triage Diagnostic](outputs/artifact_triage_demo/triage_blot_1_diagnostic.png)
 
 ---
 
 ## Quickstart
 
-### 1. Launch Interactive Web App (Streamlit)
+### 1. Launch Interactive v2.0 Web App (Streamlit)
 ```bash
 uv run streamlit run app.py
 ```
 
-### 2. Run via Command-Line Interface (`wb-agent`)
+### 2. Run Any Built-In Case or Custom Config via CLI (`wb-agent`)
 ```bash
-# Run pre-loaded BRD1732 demo:
-uv run wb-agent demo --provider gemini
+# Case 1: Real BRD1732 two-gel Ubiquitin discovery
+uv run wb-agent demo --case brd1732 --provider gemini
 
-# Export the BRD1732 JSON configuration as a template for custom batch runs:
-uv run wb-agent export-demo-config --out examples/brd1732/brd1732_config.json
+# Case 2: PROTAC Hook effect + stacking aggregate + poly-Ub ladder
+uv run wb-agent demo --case protac_hook --provider gemini
 
-# Run custom blots from a JSON config:
+# Case 3: Technical artifact forensics vs. true proteolytic cleavage
+uv run wb-agent demo --case artifact_triage --provider gemini
+
+# Analyze your own blots from JSON config
 uv run wb-agent analyze --config examples/brd1732/brd1732_config.json --provider anthropic
 ```
 
-### 3. Run Automated Tests
+### 3. Run Automated v2.0 Test Suite
 ```bash
 uv run pytest -v
 ```

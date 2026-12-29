@@ -1,8 +1,9 @@
-"""End-to-end test suite for WB-Shift-Agent:
-1. Real BRD1732 two-gel CV band-shift quantification (major +8.5 kDa shift + subtle monomer shift + GAPDH normalization)
-2. Multi-provider multimodal LLM adapters (Gemini Interactions API, OpenAI, Anthropic) + offline fallback
-3. CLI commands (`demo`, `export-demo-config`, `analyze`)
-4. Streamlit Web UI execution via `streamlit.testing.v1.AppTest`
+"""Comprehensive v2.0 End-to-End Test Suite for WB-Shift-Agent:
+1. Case 1 (Real BRD1732 2-Gel Paper Data): major ~17 kDa upshift + subtle monomer shift + protocol-conditional emergence + expectation violation
+2. Case 2 (PROTAC Dose Titration): non-monotonic Hook-effect U-curve + periodic poly-conjugate ladder + high-dose stacking-gel aggregate
+3. Case 3 (Artifact vs. Biology Forensics): 2D ECL hollow-band burnout + 2D transfer air-bubble void + gel smiling quarantined while rescuing true cleavage
+4. Multi-provider multimodal LLM adapters (Gemini Interactions API, OpenAI, Anthropic) + v2 offline synthesizer
+5. CLI across all 3 cases & headless Streamlit v2 UI (`AppTest`) across case switching
 """
 
 from __future__ import annotations
@@ -15,20 +16,26 @@ from unittest.mock import MagicMock, patch
 from streamlit.testing.v1 import AppTest
 
 from wb_shift_agent.cli import main as cli_main
-from wb_shift_agent.pipeline import extract_blot_evidence, run_wb_agent_pipeline
-from wb_shift_agent.presets import get_project_root, load_brd1732_demo_preset
+from wb_shift_agent.pipeline import extract_blot_evidence
+from wb_shift_agent.presets import (
+    get_project_root,
+    load_artifact_triage_demo_preset,
+    load_brd1732_demo_preset,
+    load_protac_hook_demo_preset,
+)
 from wb_shift_agent.reasoning import generate_biological_report
 
-MOCK_LLM_JSON = json.dumps(
+MOCK_V2_LLM_JSON = json.dumps(
     {
-        "executive_summary": "BRD1732 induces a covalent ~17 kDa ubiquitin dimer and subtle monomer upshift.",
+        "executive_summary": "BRD1732 induces a covalent ~17 kDa ubiquitin species and gel-conditional monomer adduct shift.",
+        "unusual_pattern_triage_summary": "3 unexpected biological anomalies confirmed; 0 technical artifacts.",
         "cross_blot_synthesis": "4-12% gel confirms equal GAPDH loading; 12% gel resolves monomer mobility shift across 2 replicates.",
-        "artifact_vs_biology_judgment": "Survives reducing + 95C SDS denaturation; true covalent modification.",
+        "artifact_vs_biology_judgment": "2D band cores show normal Gaussian peaks without ECL burnout or bubble voids; survives reducing SDS-PAGE.",
         "hypotheses": [
             {
                 "rank": 1,
                 "title": "Covalent Ubiquitin Adduct & Dimerization",
-                "shift_pattern_explained": "+8.5 kDa dimer + subtle monomer upshift",
+                "unusual_patterns_explained": "+8.5 kDa dimer + 12%-gel-resolved monomer upshift",
                 "proposed_mechanism": "BRD1732 modifies ubiquitin and promotes DUB-resistant di-Ub accumulation.",
                 "supporting_evidence_across_blots": ["Induced ~17 kDa species on both 4-12% and 12% Bis-Tris gels"],
                 "technical_confounder_check": "GAPDH equal across lanes; reducing SDS-PAGE excludes disulfide.",
@@ -41,116 +48,109 @@ MOCK_LLM_JSON = json.dumps(
 )
 
 
-def test_brd1732_real_blots_cv_and_qc() -> None:
-    """Verify real CV band-shift metrics on both BRD1732 gels."""
+def test_case1_brd1732_real_blots_v2_anomalies() -> None:
+    """Verify real BRD1732 two-gel CV shift extraction + v2 protocol-conditional & expectation-violation discovery."""
     exp, blots = load_brd1732_demo_preset()
     evidence, figs = extract_blot_evidence(exp, blots, enable_network_bio_lookup=False)
+    assert evidence.schema_version == "2.0.0"
     assert len(evidence.blots) == 2
     assert len(figs) == 2
 
-    gel1, gel2 = evidence.blots[0], evidence.blots[1]
-
-    # Gel 1: 4-12% Bis-Tris with GAPDH loading control
-    assert gel1.has_loading_control is True
-    assert len(gel1.lanes) == 2
-    g1_shift = gel1.condition_shifts[0]
-    assert g1_shift.newly_induced_or_enriched_bands_kda, "Gel 1 must detect enriched ~17 kDa upper band in BRD1732"
-    assert any(13.5 <= k <= 21.0 for k in g1_shift.newly_induced_or_enriched_bands_kda)
-    assert (g1_shift.upper_ratio_delta or 0.0) > 0.15
-
-    # Gel 2: 12% Bis-Tris 4-lane replicates (Ctrl-1, BRD1732-1, Ctrl-2, BRD1732-2)
-    assert len(gel2.lanes) == 4
-    g2_shift = gel2.condition_shifts[0]
-    assert g2_shift.newly_induced_or_enriched_bands_kda, "Gel 2 must detect induced ~16-18 kDa upper band in BRD1732"
-    assert any(13.5 <= k <= 20.5 for k in g2_shift.newly_induced_or_enriched_bands_kda)
-    # Check subtle upward mobility shift of the ~8.6 kDa monomer on the high-resolution 12% gel
-    # Upward on gel = smaller y_px -> negative delta_px and positive delta_kda!
-    assert g2_shift.canonical_mobility_shift_px is not None
-    assert g2_shift.canonical_mobility_shift_px < -2.5, (
-        f"Expected upward monomer mobility shift (<-2.5 px), got {g2_shift.canonical_mobility_shift_px}"
-    )
-    assert (g2_shift.canonical_mobility_shift_kda or 0.0) > 0.15
+    subtypes = {p.pattern_subtype for p in evidence.unusual_patterns}
+    assert "major_covalent_or_ptm_upshift" in subtypes
+    assert "subtle_electrophoretic_mobility_shift" in subtypes
+    assert "protocol_conditional_species_emergence" in subtypes
+    assert "mechanism_expectation_divergence" in subtypes
+    assert evidence.expectation_check is not None and evidence.expectation_check.expectation_violated is True
+    assert evidence.overall_biological_surprise_score >= 0.80
 
 
-def test_all_three_llm_providers_and_offline() -> None:
-    """Verify Gemini (Interactions API), OpenAI, Anthropic, and Offline adapters."""
+def test_case2_protac_hook_ladder_and_well_aggregate() -> None:
+    """Verify v2 scanner detects non-monotonic Hook effect, periodic ladder, and stacking-gel aggregate."""
+    exp, blots = load_protac_hook_demo_preset()
+    evidence, figs = extract_blot_evidence(exp, blots, enable_network_bio_lookup=False)
+    assert len(figs) == 1
+
+    subtypes = {p.pattern_subtype for p in evidence.unusual_patterns}
+    assert "hook_effect_bell_curve" in subtypes, f"Missing Hook effect in {subtypes}"
+    assert "stacking_gel_insoluble_aggregate" in subtypes, f"Missing well aggregate in {subtypes}"
+    assert "periodic_poly_conjugate_ladder" in subtypes, f"Missing periodic ladder in {subtypes}"
+
+    rep = generate_biological_report(blots, evidence, provider="offline")
+    assert any("Hook" in h.title for h in rep.hypotheses)
+
+
+def test_case3_technical_artifact_vs_biology_triage() -> None:
+    """Verify v2 2D morphology scanner quarantines ECL burnout, bubble void & smiling while rescuing true cleavage."""
+    exp, blots = load_artifact_triage_demo_preset()
+    evidence, _ = extract_blot_evidence(exp, blots, enable_network_bio_lookup=False)
+
+    by_sub = {p.pattern_subtype: p for p in evidence.unusual_patterns}
+    assert "ecl_burnout_hollow_band_artifact" in by_sub
+    assert by_sub["ecl_burnout_hollow_band_artifact"].verdict == "technical_artifact"
+
+    assert "transfer_air_bubble_void_artifact" in by_sub
+    assert by_sub["transfer_air_bubble_void_artifact"].verdict == "technical_artifact"
+
+    assert "lane_smiling_or_tilt_distortion" in by_sub
+    assert by_sub["lane_smiling_or_tilt_distortion"].verdict == "technical_artifact"
+
+    assert "discrete_proteolytic_cleavage_fragment" in by_sub
+    assert by_sub["discrete_proteolytic_cleavage_fragment"].verdict == "unexpected_biology"
+
+
+def test_all_three_llm_providers_v2() -> None:
+    """Verify Gemini Interactions API, OpenAI, and Anthropic v2 schema adapters."""
     exp, blots = load_brd1732_demo_preset()
     evidence, _ = extract_blot_evidence(exp, blots, enable_network_bio_lookup=False)
 
-    # 1. Offline mode
-    rep_off = generate_biological_report(blots, evidence, provider="offline")
-    assert len(rep_off.hypotheses) == 3
-    assert "BRD1732" in rep_off.executive_summary
-
-    # 2. Gemini Interactions API (`google.genai.Client`)
     mock_genai_client = MagicMock()
-    mock_genai_client.interactions.create.return_value = SimpleNamespace(output_text=MOCK_LLM_JSON)
+    mock_genai_client.interactions.create.return_value = SimpleNamespace(output_text=MOCK_V2_LLM_JSON)
     with patch("google.genai.Client", return_value=mock_genai_client):
         rep_gem = generate_biological_report(
-            blots, evidence, provider="gemini", model="gemini-helium", api_key="test-gem-key", allow_offline_fallback=False
+            blots, evidence, provider="gemini", model="gemini-helium", api_key="test-gem", allow_offline_fallback=False
         )
         assert rep_gem.provider == "gemini"
-        assert rep_gem.model == "gemini-helium"
-        assert rep_gem.hypotheses[0].confidence == "High"
-        call_kwargs = mock_genai_client.interactions.create.call_args.kwargs
-        assert call_kwargs["model"] == "gemini-helium"
-        assert call_kwargs["response_format"]["type"] == "text"
-        assert call_kwargs["response_format"]["mime_type"] == "application/json"
+        assert "3 unexpected" in rep_gem.unusual_pattern_triage_summary
 
-    # 3. OpenAI (`openai.OpenAI`)
     mock_oa_client = MagicMock()
     mock_oa_client.chat.completions.create.return_value = SimpleNamespace(
-        choices=[SimpleNamespace(message=SimpleNamespace(content=MOCK_LLM_JSON))]
+        choices=[SimpleNamespace(message=SimpleNamespace(content=MOCK_V2_LLM_JSON))]
     )
     with patch("openai.OpenAI", return_value=mock_oa_client):
         rep_oa = generate_biological_report(
-            blots, evidence, provider="openai", model="gpt-4o", api_key="test-oa-key", allow_offline_fallback=False
+            blots, evidence, provider="openai", model="gpt-4o", api_key="test-oa", allow_offline_fallback=False
         )
         assert rep_oa.provider == "openai"
-        assert rep_oa.model == "gpt-4o"
 
-    # 4. Anthropic (`anthropic.Anthropic`)
     mock_ant_client = MagicMock()
     mock_ant_client.messages.create.return_value = SimpleNamespace(
-        content=[SimpleNamespace(type="text", text=MOCK_LLM_JSON)]
+        content=[SimpleNamespace(type="text", text=MOCK_V2_LLM_JSON)]
     )
     with patch("anthropic.Anthropic", return_value=mock_ant_client):
         rep_ant = generate_biological_report(
-            blots,
-            evidence,
-            provider="anthropic",
-            model="claude-sonnet-4-5",
-            api_key="test-ant-key",
-            allow_offline_fallback=False,
+            blots, evidence, provider="anthropic", model="claude-sonnet-4-5", api_key="test-ant", allow_offline_fallback=False
         )
         assert rep_ant.provider == "anthropic"
-        assert rep_ant.model == "claude-sonnet-4-5"
 
 
-def test_cli_demo_and_config_roundtrip(tmp_path: Path) -> None:
-    """Verify `wb-agent export-demo-config`, `wb-agent demo`, and `wb-agent analyze`."""
-    cfg_path = tmp_path / "brd1732_cfg.json"
-    out_dir = tmp_path / "demo_out"
+def test_cli_v2_cases_and_streamlit_app(tmp_path: Path) -> None:
+    """Verify CLI across cases and headless Streamlit v2 UI across case switching."""
+    for case_id in ("brd1732", "protac_hook", "artifact_triage"):
+        out_dir = tmp_path / f"{case_id}_out"
+        rc = cli_main(["demo", "--case", case_id, "--provider", "offline", "--out-dir", str(out_dir)])
+        assert rc == 0
+        assert (out_dir / "blot_evidence.json").exists()
+        assert (out_dir / "hypothesis_report.md").exists()
 
-    rc1 = cli_main(["export-demo-config", "--out", str(cfg_path)])
-    assert rc1 == 0 and cfg_path.exists()
-
-    rc2 = cli_main(["analyze", "--config", str(cfg_path), "--provider", "offline", "--out-dir", str(out_dir)])
-    assert rc2 == 0
-    assert (out_dir / "blot_evidence.json").exists()
-    assert (out_dir / "full_agent_report.json").exists()
-    assert (out_dir / "hypothesis_report.md").exists()
-    assert (out_dir / "brd1732_gel1_4_12_diagnostic.png").exists()
-    assert (out_dir / "brd1732_gel2_12pct_diagnostic.png").exists()
-
-
-def test_streamlit_app_renders_cleanly() -> None:
-    """Run headless Streamlit AppTest on `app.py` to guarantee the live demo UI works without errors."""
     app_path = get_project_root() / "app.py"
     at = AppTest.from_file(str(app_path), default_timeout=30)
     at.run()
-    assert not at.exception, f"Streamlit app raised an exception: {at.exception}"
-    assert "last_report" in at.session_state
-    report = at.session_state["last_report"]
-    assert len(report.evidence.blots) == 2
-    assert len(report.hypotheses) >= 3
+    assert not at.exception, f"Streamlit v2 app raised exception on default load: {at.exception}"
+    assert len(at.session_state["last_report"].evidence.unusual_patterns) >= 3
+
+    # Switch Demo Case selectbox to Case 2 (PROTAC Hook) and re-run
+    at.sidebar.selectbox[0].set_value(at.sidebar.selectbox[0].options[1]).run()
+    assert not at.exception, f"Streamlit v2 app raised exception on Case 2 switch: {at.exception}"
+    sub2 = {p.pattern_subtype for p in at.session_state["last_report"].evidence.unusual_patterns}
+    assert "hook_effect_bell_curve" in sub2

@@ -1,7 +1,7 @@
 [project]
 name = "wb-shift-agent"
-version = "0.1.0"
-description = "Multimodal Western blot protein-shift quantification, technical QC, and biological hypothesis generation agent"
+version = "0.2.0"
+description = "v2.0 Western Blot Unusual Pattern, Protein-Shift & Biological Anomaly Discovery Engine"
 readme = "README.md"
 authors = [
     { name = "WeichengLite", email = "weicheng.olite@gmail.com" }

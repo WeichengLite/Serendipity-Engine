@@ -1,93 +1,92 @@
-# WB-Shift-Agent v2.0 🧬⚡
+# Serendipity Engine (`wb-shift-agent`) 🧬✨
 
-**Western Blot Unusual Pattern, Protein-Shift & Biological Anomaly Discovery Engine**
+> **Turn "Weird Gels" Into Scientific Breakthroughs.**  
+> **Automated Serendipity, Anomaly Triage & Mechanistic Hypothesis Discovery for Wet-Lab Biology**
 
-`WB-Shift-Agent` (**v2.0**) goes far beyond basic densitometry or simple band-shift counting: it combines **1D/2D computer-vision gel forensics**, **kinetic & cross-protocol anomaly detection**, and **multimodal biological reasoning** (**Google Gemini Interactions API**, **OpenAI**, and **Anthropic Claude**, plus a zero-key offline v2 synthesizer) to recognize *unusual patterns* on Western blots, separate **technical artifacts** from **unexpected biology**, and propose **testable mechanistic hypotheses**.
+[![Python 3.12+](https://img.shields.io/badge/Python-3.12+-1A73E8?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
+[![Streamlit Cloud UI](https://img.shields.io/badge/UI-Google_Cloud_Style-1E8E3E?style=flat-square)](app.py)
+[![Models](https://img.shields.io/badge/AI-Gemini_%7C_OpenAI_%7C_Anthropic-9334E6?style=flat-square)](src/wb_shift_agent/reasoning.py)
+[![Tests](https://img.shields.io/badge/Tests-5%2F5_Passing-1E8E3E?style=flat-square)](tests/test_wb_shift_agent.py)
 
 ---
 
-## v2.0 System Architecture
+## ⚡ The Core Idea: Engineering **Scientific Serendipity**
+
+In experimental biology, **breakthroughs hide inside unexpected patterns** — an extra **+8.5 kDa band**, a **high-dose rebound**, an **insoluble aggregate at the well**, or a **subtle `<1 kDa` monomer shift** that only shows up on a **12% gel**. Most pipelines either ignore these anomalies or confuse them with **technical gel artifacts**.
+
+**Serendipity Engine** pairs **1D/2D Computer-Vision Forensics** with **Multimodal AI Reasoning** (**Gemini**, **OpenAI**, **Anthropic**) to:
+1. **Catch Every Unusual Signal** across lanes, doses, timepoints, and gel protocols.
+2. **Quarantine Technical Noise** (**ECL burnout**, **transfer air bubbles**, **gel smiling**) so artifacts never masquerade as biology.
+3. **Trigger Serendipity** — connect real **Expectation Violations** to **Cell Line**, **Perturbation**, **Pre-WB Protocol**, and **Disease** context to propose **3 Ranked, Testable Hypotheses**.
+
+---
+
+## 🗺️ How Serendipity Is Discovered
 
 ```mermaid
-flowchart TD
-    A["Western Blot Images\n+ Loading Controls"] --> C["Layer 1A: 1D/2D CV Engine\n(Lane Profiles, Ladder log-MW, Sub-Pixel Centroids,\nWell-Origin Retention, 2D Hollow-Core & Bubble Forensics)"]
-    B["Rich Biological & Pre-WB Metadata\n(Cell Line, Perturbation, Dose/Time Series,\nGel %, Redox/Boiling, Inhibitors, Expected Outcome)"] --> D["Layer 1B: 5-Class Anomaly Scanner\n(Topology, Kinetics/Hook, Cross-Blot Paradox,\nExpectation Divergence, 2D Artifact Triage)"]
+flowchart LR
+    A["🖼️ Wet-Lab Gels\n+ Loading Controls"] --> C["🔬 1D/2D CV Forensics\nSub-Pixel Shifts • Ladders\nWell Aggregates • 2D Cores"]
+    B["📋 Context & Protocol\nCell Line • Drug • Dose/Time\nGel % • Redox • Disease"] --> D["⚡ 5-Class Serendipity Scanner\nExpectation vs. Reality"]
     C --> D
-    D --> E["v2.0 BlotEvidencePayload JSON\n(Biological Surprise Score + Quarantined Artifacts)"]
-    E --> F["Layer 2: Multimodal Bio-Reasoning\n(Gemini / OpenAI / Anthropic +\nUniProtKB & PubMed Grounding)"]
-    F --> G["Anomaly Triage + 3 Ranked Hypotheses\n+ Decisive Wet-Lab Validation Experiments"]
+    D --> E{"🛡️ Artifact Triage"}
+    E -->|"🛠️ Technical Noise"| F["Quarantine\nECL Burnout • Bubbles • Smiling"]
+    E -->|"🧬 True Biological Surprise"| G["🤖 Multimodal Co-Scientist\nGemini • OpenAI • Anthropic"]
+    G --> H["💡 3 Ranked Hypotheses\n+ Next Wet-Lab Experiments"]
 ```
 
 ---
 
-## 5-Class Unusual Pattern & Anomaly Taxonomy
+## 🎯 5 Serendipity & Anomaly Signals Tracked
 
-| # | Taxonomy Class | Detected Unusual Subtypes | Triage Verdict |
-|---|---|---|---|
-| **1** | **Species & Topology Anomalies** (`species_topology_anomaly`) | Stacking-gel / well insoluble aggregates, periodic poly-conjugate ladders (`ΔkDa` rungs), major covalent/PTM upshifts, sub-pixel `<1 kDa` monomer mobility shifts, proteolytic cleavage fragments, micro-heterogeneity smears | 🧬 Unexpected Biology |
-| **2** | **Dose & Time Kinetic Paradoxes** (`kinetics_dose_paradox`) | **Hook-effect bell/U-curves** (e.g., PROTAC high-dose rebound), **biphasic time-course rebounds** (feedback relief / transient pulses) | 🧬 Unexpected Biology |
-| **3** | **Cross-Blot & Stoichiometric Paradoxes** (`cross_blot_stoichiometric_paradox`) | **Protocol/gel-%-conditional species emergence** (e.g., `12%` vs `4–12%` Bis-Tris), systematic housekeeping loading-control shifts, modified-vs-total stoichiometry surges | 🧬 Unexpected Biology / 🔍 Needs Control |
-| **4** | **Expectation Violations** (`expectation_violation_surprise`) | Explicit divergence between expected textbook perturbation behavior and observed gel topology/kinetics | 🧬 Unexpected Biology |
-| **5** | **2D Technical Artifact Forensics** (`technical_artifact_anomaly`) | **ECL substrate-depletion burnout** ("hollow / ghost bands" mimicking doublets), **transfer air-bubble circular voids**, **thermal gel smiling** across outer lanes, detector clipping | 🛠️ Quarantined Technical Artifact |
+| Signal Class | Key Patterns Caught | Engine Verdict |
+|---|---|---|
+| **1. Species Topology** | **Covalent Dimers** (`+8.5 kDa`), **Sub-Pixel Monomer Adducts** (`<1 kDa`), **Poly-Ladders**, **Well Aggregates**, **Cleavage** | `🧬 SERENDIPITY SIGNAL` |
+| **2. Kinetic Paradoxes** | **PROTAC Hook Effect** (high-dose rebound), **Biphasic Feedback Rebound** | `🧬 SERENDIPITY SIGNAL` |
+| **3. Cross-Gel Paradoxes** | **Gel-% Conditional Shifts** (`12%` vs `4–12%`), **Phospho/Total Surge**, **Housekeeping Shift** | `🧬 SERENDIPITY` / `🔍 CHECK` |
+| **4. Expectation Violation** | **Observed Gel Reality** vs. **Textbook Mechanism Model** (`Serendipity Index 0–1`) | `⚡ MODEL BREAKTHROUGH` |
+| **5. 2D Artifact Forensics** | **ECL Hollow Burnout**, **Transfer Air-Bubble Voids**, **Thermal Gel Smiling** | `🛠️ QUARANTINED NOISE` |
 
 ---
 
-## 3 Built-In Discovery & Triage Benchmarks
+## 🧪 3 Live Benchmarks Included Out-of-the-Box
 
-### Case 1 (Real Wet-Lab Paper Data): `brd1732` — Multi-Gel Ubiquitin Shift & Gel-Conditional Monomer Adduct
-Compares two valid blots for **BRD1732 (`●`) vs. Control (`○`)**:
-- **`4–12% Bis-Tris gradient gel` (+ GAPDH):** Verifies equal loading and detects the **~17.5 kDa** covalent Ubiquitin dimer (`upper/canonical ratio`: `0.136 → 0.478`, `1.61×`).
-- **`12% Bis-Tris gel` (4-lane replicates):** Confirms replicate reproducibility (`1.62×`, `~15.9 kDa`) AND uncovers a **protocol-conditional `+0.29 kDa` (`-23.3 px`) upward monomer mobility shift** resolved selectively by the tighter 12% acrylamide matrix.
+### 1️⃣ Real Paper Discovery — `brd1732` (Gel-Conditional Ubiquitin Adduct + Dimer)
+* **Key Catch:** **~17 kDa covalent Ubiquitin dimer** (`1.61×–1.62×` across both gels, **GAPDH-verified**) **PLUS** a **`+0.29 kDa` (`-23.3 px`) monomer adduct shift** resolved selectively on the **`12% Bis-Tris`** gel.
 
 ![BRD1732 Source Blots](examples/brd1732/full_figure_brd1732.png)
 ![Gel 1 Diagnostic](outputs/brd1732_demo/brd1732_gel1_4_12_diagnostic.png)
 ![Gel 2 Diagnostic](outputs/brd1732_demo/brd1732_gel2_12pct_diagnostic.png)
 
-### Case 2 (Kinetic + Topology Paradox): `protac_hook` — PROTAC Hook Effect, Poly-Ub Ladder & Stacking Aggregate
-6-point log-dose titration (`0, 0.02, 0.1, 0.5, 2.5, 10 µM`) automatically discovering:
-- **Non-monotonic Hook Effect** (80% target clearance at `0.1–0.5 µM` followed by paradoxical rebound at `2.5–10 µM`),
-- **Mid-dose periodic poly-conjugate ladder** rungs, and
-- **High-dose SDS-resistant well/stacking-gel aggregate** trapping at `10 µM`.
+### 2️⃣ Kinetic + Topology Paradox — `protac_hook` (Hook Rebound + Poly-Ladder + Well Aggregate)
+* **Key Catch:** **80% clearance at `0.1–0.5 µM`** reverses at **`2.5–10 µM` (Hook Effect)**, coupled with a **3-rung periodic poly-conjugate ladder** and **10 µM stacking-well aggregation**.
 
-![PROTAC Hook & Aggregate Diagnostic](outputs/protac_hook_demo/protac_hook_blot_diagnostic.png)
+![PROTAC Hook Diagnostic](outputs/protac_hook_demo/protac_hook_blot_diagnostic.png)
 
-### Case 3 (Artifact vs. Biology Forensics): `artifact_triage` — Rescuing True Cleavage Amid ECL Burnout, Bubble Void & Gel Smiling
-Demonstrates mixed-blot forensics: quarantines an **ECL hollow-core burnout** in Lane 2 (`⚠`), a **transfer air-bubble puncture** in Lane 4 (`⚠`), and **parabolic thermal gel smiling** across outer lanes, while rescuing the genuine **~25 kDa regulated proteolytic cleavage fragment** in treated replicates.
+### 3️⃣ Mixed Forensics — `artifact_triage` (True Cleavage Rescued From 3 Gel Artifacts)
+* **Key Catch:** Quarantines **ECL hollow burnout** (`Lane 2`), **air-bubble void** (`Lane 4`), and **edge smiling**, while rescuing the true **~25 kDa regulated proteolytic cleavage fragment**.
 
-![Artifact vs Biology Triage Diagnostic](outputs/artifact_triage_demo/triage_blot_1_diagnostic.png)
+![Artifact Triage Diagnostic](outputs/artifact_triage_demo/triage_blot_1_diagnostic.png)
 
 ---
 
-## Quickstart
+## 🚀 Quickstart (Zero API Key Needed to Demo)
 
-### 1. Launch Interactive v2.0 Web App (Streamlit)
 ```bash
+# 1. Launch the Google-Cloud-styled Serendipity Console:
 uv run streamlit run app.py
-```
 
-### 2. Run Any Built-In Case or Custom Config via CLI (`wb-agent`)
-```bash
-# Case 1: Real BRD1732 two-gel Ubiquitin discovery
-uv run wb-agent demo --case brd1732 --provider gemini
+# 2. Or run any benchmark from the CLI:
+uv run wb-agent demo --case brd1732
+uv run wb-agent demo --case protac_hook
+uv run wb-agent demo --case artifact_triage
 
-# Case 2: PROTAC Hook effect + stacking aggregate + poly-Ub ladder
-uv run wb-agent demo --case protac_hook --provider gemini
-
-# Case 3: Technical artifact forensics vs. true proteolytic cleavage
-uv run wb-agent demo --case artifact_triage --provider gemini
-
-# Analyze your own blots from JSON config
-uv run wb-agent analyze --config examples/brd1732/brd1732_config.json --provider anthropic
-```
-
-### 3. Run Automated v2.0 Test Suite
-```bash
+# 3. Run full test suite:
 uv run pytest -v
 ```
 
-### Optional Environment Variables for Live Multimodal LLM Calls
+### Live Multimodal AI Keys *(Optional — Auto-Fallbacks Offline)*
 ```bash
-export GEMINI_API_KEY="your-gemini-key"
-export OPENAI_API_KEY="your-openai-key"
-export ANTHROPIC_API_KEY="your-anthropic-key"
+export GEMINI_API_KEY="your-key"      # gemini-helium | gemini-4-neon | gemini-4-carbon
+export OPENAI_API_KEY="your-key"      # gpt-4o | gpt-4.1 | o4-mini
+export ANTHROPIC_API_KEY="your-key"   # claude-sonnet-4-5 | claude-opus-4-5
 ```

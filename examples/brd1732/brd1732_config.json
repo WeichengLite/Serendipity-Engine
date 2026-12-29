@@ -1,0 +1,127 @@
+{
+  "experiment": {
+    "scientific_question": "How does small-molecule perturbation BRD1732 alter cellular ubiquitin species and electrophoretic migration across complementary Bis-Tris gel architectures, and what biological mechanism explains both the ~17 kDa induced band and the monomer shift?",
+    "cell_line": "Human cancer cells (UPS / proteostasis model)",
+    "cell_line_background": "Active ubiquitin-proteasome system (UPS); high sensitivity to ubiquitin chain/pool perturbation.",
+    "perturbation_name": "BRD1732",
+    "perturbation_details": "BRD1732 treatment (●) vs. vehicle/DMSO control (○) under denaturing whole-cell extraction.",
+    "targeted_disease": "Cancer / Ubiquitin-Proteasome System (UPS) & proteostasis therapeutics",
+    "additional_notes": "Both blots probe Ubiquitin for the same BRD1732 question using two different Bis-Tris acrylamide architectures: a 4–12% gradient gel with GAPDH loading control, and a 12% fixed Bis-Tris gel with two biological replicate pairs for higher low-MW resolution."
+  },
+  "blots": [
+    {
+      "blot_id": "brd1732_gel1_4_12",
+      "title": "Panel A (Left): 4–12% Bis-Tris Gel",
+      "image_path": "/Users/weichengli/.gemini/antigravity/scratch/wb-shift-agent/examples/brd1732/gel1_4_12_bistris_ubiquitin.png",
+      "roi_box": null,
+      "loading_control_name": "GAPDH (~30–37 kDa)",
+      "loading_control_image_path": "/Users/weichengli/.gemini/antigravity/scratch/wb-shift-agent/examples/brd1732/gel1_4_12_bistris_gapdh.png",
+      "loading_roi_box": null,
+      "target_protein": "Ubiquitin",
+      "expected_canonical_kda": 8.6,
+      "lanes": [
+        {
+          "index": 0,
+          "label": "Ctrl (○)",
+          "condition": "Control",
+          "is_control": true,
+          "replicate_id": "rep1"
+        },
+        {
+          "index": 1,
+          "label": "BRD1732 (●)",
+          "condition": "BRD1732",
+          "is_control": false,
+          "replicate_id": "rep1"
+        }
+      ],
+      "ladder_markers": [
+        {
+          "kda": 25.0,
+          "y_norm": 0.015
+        },
+        {
+          "kda": 15.0,
+          "y_norm": 0.424
+        },
+        {
+          "kda": 10.0,
+          "y_norm": 0.76
+        }
+      ],
+      "protocol": {
+        "gel_type": "4–12% Bis-Tris gradient gel",
+        "running_buffer": "MES SDS running buffer",
+        "lysis_buffer": "Denaturing whole-cell SDS / RIPA lysis",
+        "reducing_and_boiling": "Reducing (DTT/BME) + 95°C 5 min",
+        "protease_inhibitors": true,
+        "phosphatase_inhibitors": true,
+        "dub_or_cysteine_alkylator": false,
+        "primary_antibody": "Anti-Ubiquitin (plus Anti-GAPDH loading control)",
+        "antibody_notes": "Detects both free monomeric ubiquitin (~8.6 kDa) and dimeric/conjugated ubiquitin (~17 kDa)."
+      }
+    },
+    {
+      "blot_id": "brd1732_gel2_12pct",
+      "title": "Panel A (Right): 12% Bis-Tris Gel (Replicates)",
+      "image_path": "/Users/weichengli/.gemini/antigravity/scratch/wb-shift-agent/examples/brd1732/gel2_12_bistris_ubiquitin.png",
+      "roi_box": null,
+      "loading_control_name": null,
+      "loading_control_image_path": null,
+      "loading_roi_box": null,
+      "target_protein": "Ubiquitin",
+      "expected_canonical_kda": 8.6,
+      "lanes": [
+        {
+          "index": 0,
+          "label": "Ctrl-1 (○)",
+          "condition": "Control",
+          "is_control": true,
+          "replicate_id": "rep1"
+        },
+        {
+          "index": 1,
+          "label": "BRD1732-1 (●)",
+          "condition": "BRD1732",
+          "is_control": false,
+          "replicate_id": "rep1"
+        },
+        {
+          "index": 2,
+          "label": "Ctrl-2 (○)",
+          "condition": "Control",
+          "is_control": true,
+          "replicate_id": "rep2"
+        },
+        {
+          "index": 3,
+          "label": "BRD1732-2 (●)",
+          "condition": "BRD1732",
+          "is_control": false,
+          "replicate_id": "rep2"
+        }
+      ],
+      "ladder_markers": [
+        {
+          "kda": 15.0,
+          "y_norm": 0.214
+        },
+        {
+          "kda": 10.0,
+          "y_norm": 0.682
+        }
+      ],
+      "protocol": {
+        "gel_type": "12% Bis-Tris fixed-percentage gel",
+        "running_buffer": "MES SDS running buffer",
+        "lysis_buffer": "Denaturing whole-cell SDS / RIPA lysis",
+        "reducing_and_boiling": "Reducing (DTT/BME) + 95°C 5 min",
+        "protease_inhibitors": true,
+        "phosphatase_inhibitors": true,
+        "dub_or_cysteine_alkylator": false,
+        "primary_antibody": "Anti-Ubiquitin",
+        "antibody_notes": "Higher 12% acrylamide density expands the 8–18 kDa migration window across 2 replicate pairs."
+      }
+    }
+  ]
+}

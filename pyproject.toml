@@ -1,0 +1,29 @@
+[project]
+name = "wb-shift-agent"
+version = "0.1.0"
+description = "Multimodal Western blot protein-shift quantification, technical QC, and biological hypothesis generation agent"
+readme = "README.md"
+authors = [
+    { name = "WeichengLite", email = "weicheng.olite@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "anthropic>=2.25.0",
+    "google-genai>=3.12.0",
+    "matplotlib>=3.11.2",
+    "numpy>=2.6.0",
+    "openai>=3.76.1",
+    "pillow>=13.0.0",
+    "pydantic>=2.14.4",
+    "pytest>=9.2.0",
+    "requests>=2.34.2",
+    "scipy>=1.18.1",
+    "streamlit>=1.69.0",
+]
+
+[project.scripts]
+wb-agent = "wb_shift_agent.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.10.10,<0.11.0"]
+build-backend = "uv_build"

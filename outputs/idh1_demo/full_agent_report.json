@@ -1,0 +1,279 @@
+{
+  "report_version": "3.0.0",
+  "evidence": {
+    "schema_version": "3.0.0",
+    "modality_mode": "multi_assay_tabular",
+    "experiment": {
+      "scientific_question": "Why do IDH1-R132H mutant glioma cells show an off-scale m/z 147 peak in untargeted LC-MS metabolomics?",
+      "cell_line": "U87MG Isogenic IDH1-WT vs IDH1-R132H Glioblastoma",
+      "cell_line_background": "Heterozygous active-site Arg132His mutation assumed to be catalytic loss-of-function.",
+      "perturbation_name": "IDH1 R132H Mutation",
+      "perturbation_mechanism_class": "genetic_knockdown_or_knockout",
+      "perturbation_details": "",
+      "expected_textbook_outcome": "Modest (~0.5×) drop in α-ketoglutarate without any brand-new >50× metabolite peak.",
+      "targeted_disease": "IDH-Mutant Glioma & Acute Myeloid Leukemia",
+      "additional_notes": ""
+    },
+    "blots": [],
+    "multi_assay_dataset": {
+      "dataset_id": "idh1_lcms_peaks",
+      "title": "Untargeted TCA & Central Carbon LC-MS Metabolomics (IDH1-R132H vs WT)",
+      "assay_modality": "lcms_metabolomics_or_proteomics",
+      "measurement_unit": "Peak Area Ratio (R132H / WT)",
+      "records": [
+        {
+          "feature_or_sample_id": "Citrate",
+          "group_or_role": "perturbed",
+          "value": 0.92,
+          "reference_value": null,
+          "fold_change": 0.92,
+          "p_value_or_fdr": 0.31,
+          "cell_fraction": null,
+          "pathway_signal_share": null,
+          "x_numeric": null,
+          "notes": ""
+        },
+        {
+          "feature_or_sample_id": "Isocitrate",
+          "group_or_role": "perturbed",
+          "value": 0.88,
+          "reference_value": null,
+          "fold_change": 0.88,
+          "p_value_or_fdr": 0.22,
+          "cell_fraction": null,
+          "pathway_signal_share": null,
+          "x_numeric": null,
+          "notes": ""
+        },
+        {
+          "feature_or_sample_id": "α-Ketoglutarate",
+          "group_or_role": "perturbed",
+          "value": 0.74,
+          "reference_value": null,
+          "fold_change": 0.74,
+          "p_value_or_fdr": 0.04,
+          "cell_fraction": null,
+          "pathway_signal_share": null,
+          "x_numeric": null,
+          "notes": ""
+        },
+        {
+          "feature_or_sample_id": "R-2-Hydroxyglutarate (m/z 147)",
+          "group_or_role": "perturbed",
+          "value": 118.4,
+          "reference_value": null,
+          "fold_change": 118.4,
+          "p_value_or_fdr": 1e-9,
+          "cell_fraction": null,
+          "pathway_signal_share": null,
+          "x_numeric": null,
+          "notes": ""
+        },
+        {
+          "feature_or_sample_id": "Succinate",
+          "group_or_role": "perturbed",
+          "value": 1.05,
+          "reference_value": null,
+          "fold_change": 1.05,
+          "p_value_or_fdr": 0.45,
+          "cell_fraction": null,
+          "pathway_signal_share": null,
+          "x_numeric": null,
+          "notes": ""
+        },
+        {
+          "feature_or_sample_id": "Fumarate",
+          "group_or_role": "perturbed",
+          "value": 0.97,
+          "reference_value": null,
+          "fold_change": 0.97,
+          "p_value_or_fdr": 0.61,
+          "cell_fraction": null,
+          "pathway_signal_share": null,
+          "x_numeric": null,
+          "notes": ""
+        },
+        {
+          "feature_or_sample_id": "Malate",
+          "group_or_role": "perturbed",
+          "value": 1.02,
+          "reference_value": null,
+          "fold_change": 1.02,
+          "p_value_or_fdr": 0.7,
+          "cell_fraction": null,
+          "pathway_signal_share": null,
+          "x_numeric": null,
+          "notes": ""
+        },
+        {
+          "feature_or_sample_id": "Glutamate",
+          "group_or_role": "perturbed",
+          "value": 0.83,
+          "reference_value": null,
+          "fold_change": 0.83,
+          "p_value_or_fdr": 0.08,
+          "cell_fraction": null,
+          "pathway_signal_share": null,
+          "x_numeric": null,
+          "notes": ""
+        }
+      ]
+    },
+    "unusual_patterns": [
+      {
+        "pattern_id": "idh1_lcms_peaks_neomorphic_R-2-Hydroxyglutarate (m/z 147)",
+        "taxonomy_class": "multi_assay_outlier_or_control_anomaly",
+        "pattern_subtype": "neomorphic_off_scale_omics_peak",
+        "title": "Extreme Off-Scale Feature `R-2-Hydroxyglutarate (m/z 147)` (118.4× Surge Amid Flat Background)",
+        "verdict": "unexpected_biology",
+        "surprise_score": 0.96,
+        "affected_blots": [
+          "Untargeted TCA & Central Carbon LC-MS Metabolomics (IDH1-R132H vs WT)"
+        ],
+        "affected_lanes": [
+          "R-2-Hydroxyglutarate (m/z 147)"
+        ],
+        "quantitative_evidence": {
+          "feature": "R-2-Hydroxyglutarate (m/z 147)",
+          "fold_change": 118.4,
+          "dataset_median_fold_change": 0.95,
+          "p_or_fdr": 1e-9
+        },
+        "mechanistic_or_technical_interpretation": "`R-2-Hydroxyglutarate (m/z 147)` surges 118.4× while background analytes stay near 0.95×. Hallmark of a **neomorphic gain-of-function catalytic product** (like R-2-hydroxyglutarate in IDH1-R132H tumors, Dang et al., Nature 2009) or covalent drug-metabolite adduct rather than generic pathway drift.",
+        "recommended_verification": "Confirm structure & chirality by MS/MS fragmentation + authentic chemical standard, and test purified mutant/perturbed enzyme kinetics."
+      },
+      {
+        "pattern_id": "expectation_vs_observation_divergence",
+        "taxonomy_class": "expectation_violation_surprise",
+        "pattern_subtype": "mechanism_expectation_divergence",
+        "title": "Serendipity Trigger: Observed target feature Pattern Violates Textbook Baseline Model",
+        "verdict": "unexpected_biology",
+        "surprise_score": 0.96,
+        "affected_blots": [
+          "Multi-Assay Dataset"
+        ],
+        "affected_lanes": [],
+        "quantitative_evidence": {
+          "n_serendipity_signals": 1,
+          "n_artifacts_quarantined": 0
+        },
+        "mechanistic_or_technical_interpretation": "Expected: 'Modest (~0.5×) drop in α-ketoglutarate without any brand-new >50× metabolite peak.' — Observed instead: Extreme Off-Scale Feature `R-2-Hydroxyglutarate (m/z 147)` (118.4× Surge Amid Flat Background).",
+        "recommended_verification": "Follow matched historical precedents and Hypothesis #1 decisive assay."
+      }
+    ],
+    "matched_precedents": [
+      {
+        "number": 49,
+        "precedent_id": "idh1_r2hg_neomorphic_oncometabolite",
+        "title": "IDH1 R132H >100× Off-Scale R-2-Hydroxyglutarate Peak",
+        "citation": "Dang et al., Nature (2009)",
+        "family": "VI. Multi-Assay Outliers Beyond Protein Blots",
+        "modality": "Untargeted LC-MS Metabolomics",
+        "anomaly_tags": [
+          "neomorphic_off_scale_omics_peak"
+        ],
+        "weird_pattern_observed": "Assumed 'loss-of-function' IDH1 R132H tumors showed a >100-fold off-scale LC-MS peak at m/z 147 (R-2-HG).",
+        "why_not_noise": "Mutant IDH1 gained a neomorphic NADPH-consuming activity reducing α-KG to R-2-HG.",
+        "breakthrough_paradigm": "Founded neomorphic oncometabolite biology and clinical IDH inhibitors (Ivosidenib / Vorasidenib).",
+        "decisive_historical_assay": "Chiral LC-MS derivatization (R- vs S-2-HG) + NADPH consumption kinetics with α-KG.",
+        "similarity_score": 0.8
+      },
+      {
+        "number": 28,
+        "precedent_id": "hif1a_oxygen_vhl_switch",
+        "title": "HIF-1α Normoxic Invisibility vs. Hypoxic Explosion",
+        "citation": "Wang & Semenza, PNAS (1993); Ivan et al., Science (2001); Jaakkola et al., Science (2001)",
+        "family": "III. Band Erasure & Paradoxical Stabilization",
+        "modality": "Western Blot",
+        "anomaly_tags": [
+          "selective_band_erasure_degradation",
+          "mechanism_expectation_divergence"
+        ],
+        "weird_pattern_observed": "Abundant HIF-1α mRNA produced zero WB band in normoxia, then surged >20× within 15 min of hypoxia or CoCl2.",
+        "why_not_noise": "PHD prolyl-hydroxylation targeted HIF-1α to VHL E3 ligase with t1/2 < 5 min in O2.",
+        "breakthrough_paradigm": "Uncovered cellular oxygen sensing via PHD–VHL degradation (2019 Nobel Prize).",
+        "decisive_historical_assay": "DMOG / CoCl2 / MG132 normoxic stabilization + VHL KO check.",
+        "similarity_score": 0.66
+      }
+    ],
+    "expectation_check": {
+      "baseline_expectation": "Modest (~0.5×) drop in α-ketoglutarate without any brand-new >50× metabolite peak.",
+      "observed_reality": "Detected 1 serendipitous biological signal(s): Extreme Off-Scale Feature `R-2-Hydroxyglutarate (m/z 147)` (118.4× Surge Amid Flat Background).",
+      "expectation_violated": true,
+      "surprise_headline": "Expectation diverged — IDH1 R132H Mutation triggers unexpected neomorphic off scale omics peak."
+    },
+    "overall_biological_surprise_score": 1.0,
+    "overall_technical_artifact_risk": 0.0,
+    "cross_blot_qc_flags": [],
+    "external_bio_context": [
+      "PTM / Shift Reference: Monomeric Ubiquitin = ~8.56 kDa (76 aa); covalent di-Ubiquitin or mono-Ub adduct = +8.5 kDa (~17 kDa); poly-Ub produces high-MW ladders/smears.",
+      "PTM / Shift Reference: Small-molecule covalent adduct or phosphorylation typically causes a subtle +0.1 to +1.5 kDa upward mobility shift best resolved on high-% (12–15%) or Phos-tag gels.",
+      "PTM / Shift Reference: SUMOylation / NEDDylation adds ~8–12 kDa per conjugate; N/O-glycosylation adds +2 to +20+ kDa (PNGase F sensitive); proteolytic cleavage produces discrete lower-MW fragments.",
+      "Technical Rule: Bands surviving reducing (DTT/BME) + 95°C SDS denaturation represent covalent bonds (isopeptide, amide, crosslink, or irreversible covalent drug adduct) rather than non-covalent dimers or disulfides."
+    ]
+  },
+  "executive_summary": "Serendipity Engine v3.0 detected **1 unexpected biological signal(s)** for **IDH1 R132H Mutation** in **U87MG Isogenic IDH1-WT vs IDH1-R132H Glioblastoma** (Serendipity Index: `1.00`). Key signals: Extreme Off-Scale Feature `R-2-Hydroxyglutarate (m/z 147)` (118.4× Surge Amid Flat Background). Closest published breakthroughs: **#49 IDH1 R132H >100× Off-Scale R-2-Hydroxyglutarate Peak; #28 HIF-1α Normoxic Invisibility vs. Hypoxic Explosion**.",
+  "unusual_pattern_triage_summary": "✨ **Serendipity Signals (1):** Extreme Off-Scale Feature `R-2-Hydroxyglutarate (m/z 147)` (118.4× Surge Amid Flat Background)",
+  "cross_blot_synthesis": "Multi-Assay Outlier Forensics on `Untargeted TCA & Central Carbon LC-MS Metabolomics (IDH1-R132H vs WT)` (`lcms_metabolomics_or_proteomics`, 8 records): Evaluated background distribution stability, negative-control integrity, and historical serendipity precedents.",
+  "artifact_vs_biology_judgment": "Passed 2D artifact & overloading screens: Centroid-vs-Thickening symmetry, core-to-rim burnout checks, and experimental controls confirm genuine biological serendipity.",
+  "hypotheses": [
+    {
+      "rank": 1,
+      "title": "Neomorphic Gain-of-Function Catalytic Synthesis Generating `R-2-Hydroxyglutarate (m/z 147)` (118.4× Surge)",
+      "unusual_patterns_explained": "Extreme Off-Scale Feature `R-2-Hydroxyglutarate (m/z 147)` (118.4× Surge Amid Flat Background)",
+      "proposed_mechanism": "Rather than acting as a simple loss-of-function perturbation, IDH1 R132H Mutation confers a neomorphic enzymatic activity (or direct xenobiotic-metabolite conjugation) in U87MG Isogenic IDH1-WT vs IDH1-R132H Glioblastoma, converting endogenous substrate into `R-2-Hydroxyglutarate (m/z 147)` to accumulate >118.4× above baseline and competitively inhibit downstream dioxygenases/epigenetic regulators.",
+      "historical_precedent_anchor": "#49 IDH1 R132H >100× R-2-Hydroxyglutarate Peak (Dang et al., Nature 2009)",
+      "supporting_evidence_across_blots": [
+        "`R-2-Hydroxyglutarate (m/z 147)` surges 118.4× while background analytes stay near 0.95×. Hallmark of a **neomorphic gain-of-function catalytic product** (like R-2-hydroxyglutarate in IDH1-R132H tumors, Dang et al., Nature 2009) or covalent drug-metabolite adduct rather than generic pathway drift."
+      ],
+      "technical_confounder_check": "Background pathway metabolites remain flat (~0.8–1.1×), ruling out sample concentration drift.",
+      "confidence": "High",
+      "decisive_next_experiments": [
+        "Resolve exact mass, MS/MS fragmentation, and stereochemistry (chiral LC-MS) of `R-2-Hydroxyglutarate (m/z 147)` against synthetic standards.",
+        "Assay purified recombinant WT vs. IDH1 R132H Mutation enzyme in vitro with candidate cofactors (NADPH / NADH / ATP) to prove direct catalysis.",
+        "Treat WT U87MG Isogenic IDH1-WT vs IDH1-R132H Glioblastoma with cell-permeable `R-2-Hydroxyglutarate (m/z 147)` ester to test if the metabolite alone phenocopies IDH1 R132H Mutation."
+      ],
+      "literature_and_pathway_anchors": [
+        "Neomorphic oncometabolite & gain-of-function enzymology."
+      ]
+    },
+    {
+      "rank": 2,
+      "title": "Precedent-Guided Alternative: IDH1 R132H >100× Off-Scale R-2-Hydroxyglutarate Peak",
+      "unusual_patterns_explained": "Assumed 'loss-of-function' IDH1 R132H tumors showed a >100-fold off-scale LC-MS peak at m/z 147 (R-2-HG).",
+      "proposed_mechanism": "By analogy to Dang et al., Nature (2009): Founded neomorphic oncometabolite biology and clinical IDH inhibitors (Ivosidenib / Vorasidenib).",
+      "historical_precedent_anchor": "#49 IDH1 R132H >100× Off-Scale R-2-Hydroxyglutarate Peak (Dang et al., Nature (2009))",
+      "supporting_evidence_across_blots": [
+        "Pattern similarity score = 0.80 (Mutant IDH1 gained a neomorphic NADPH-consuming activity reducing α-KG to R-2-HG.)"
+      ],
+      "technical_confounder_check": "Mutant IDH1 gained a neomorphic NADPH-consuming activity reducing α-KG to R-2-HG.",
+      "confidence": "Medium",
+      "decisive_next_experiments": [
+        "Chiral LC-MS derivatization (R- vs S-2-HG) + NADPH consumption kinetics with α-KG."
+      ],
+      "literature_and_pathway_anchors": [
+        "VI. Multi-Assay Outliers Beyond Protein Blots — Dang et al., Nature (2009)"
+      ]
+    },
+    {
+      "rank": 3,
+      "title": "Precedent-Guided Alternative: HIF-1α Normoxic Invisibility vs. Hypoxic Explosion",
+      "unusual_patterns_explained": "Abundant HIF-1α mRNA produced zero WB band in normoxia, then surged >20× within 15 min of hypoxia or CoCl2.",
+      "proposed_mechanism": "By analogy to Wang & Semenza, PNAS (1993); Ivan et al., Science (2001); Jaakkola et al., Science (2001): Uncovered cellular oxygen sensing via PHD–VHL degradation (2019 Nobel Prize).",
+      "historical_precedent_anchor": "#28 HIF-1α Normoxic Invisibility vs. Hypoxic Explosion (Wang & Semenza, PNAS (1993); Ivan et al., Science (2001); Jaakkola et al., Science (2001))",
+      "supporting_evidence_across_blots": [
+        "Pattern similarity score = 0.66 (PHD prolyl-hydroxylation targeted HIF-1α to VHL E3 ligase with t1/2 < 5 min in O2.)"
+      ],
+      "technical_confounder_check": "PHD prolyl-hydroxylation targeted HIF-1α to VHL E3 ligase with t1/2 < 5 min in O2.",
+      "confidence": "Exploratory",
+      "decisive_next_experiments": [
+        "DMOG / CoCl2 / MG132 normoxic stabilization + VHL KO check."
+      ],
+      "literature_and_pathway_anchors": [
+        "III. Band Erasure & Paradoxical Stabilization — Wang & Semenza, PNAS (1993); Ivan et al., Science (2001); Jaakkola et al., Science (2001)"
+      ]
+    }
+  ],
+  "provider": "offline",
+  "model": "deterministic-v3-serendipity-engine"
+}

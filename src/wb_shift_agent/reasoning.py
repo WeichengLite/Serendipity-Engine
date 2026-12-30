@@ -1,10 +1,10 @@
-"""Layer 2 (v2.0): Multi-Provider Multimodal Unusual Pattern Triage & Biological Hypothesis Engine.
+"""Layer 2 (v3.0): Multi-Provider General Life-Science Serendipity Reasoning & Precedent-Grounded Hypothesis Engine.
 
 Supports:
 1. Google Gemini API (`google-genai` Interactions API: `gemini-helium`, `gemini-4-neon`, `gemini-4-carbon`)
 2. OpenAI API (`openai`: `gpt-4o`, `gpt-4.1`, `o4-mini`)
 3. Anthropic API (`anthropic`: `claude-sonnet-4-5`, `claude-opus-4-5`)
-4. Deterministic v2.0 Anomaly & Hypothesis Synthesizer (`offline` / automatic zero-key fallback)
+4. Deterministic v3.0 Precedent-Grounded Serendipity Synthesizer (`offline` / automatic zero-key fallback)
 """
 
 from __future__ import annotations
@@ -34,33 +34,28 @@ DEFAULT_MODELS: dict[str, str] = {
     "gemini": "gemini-helium",
     "openai": "gpt-4o",
     "anthropic": "claude-sonnet-4-5",
-    "offline": "deterministic-v2-anomaly-bio-synthesizer",
+    "offline": "deterministic-v3-serendipity-engine",
 }
 
 PROVIDER_MODEL_CHOICES: dict[str, list[str]] = {
     "gemini": ["gemini-helium", "gemini-4-neon", "gemini-4-carbon"],
     "openai": ["gpt-4o", "gpt-4.1", "o4-mini"],
     "anthropic": ["claude-sonnet-4-5", "claude-opus-4-5", "claude-3-7-sonnet-latest"],
-    "offline": ["deterministic-v2-anomaly-bio-synthesizer"],
+    "offline": ["deterministic-v3-serendipity-engine"],
 }
 
-SYSTEM_INSTRUCTION = """You are a senior molecular, cellular & chemical biology principal investigator specializing in Western blot unusual-pattern discovery, mechanistic anomaly triage, post-translational modifications (PTMs), targeted protein degradation, and experimental artifact forensics.
+SYSTEM_INSTRUCTION = """You are a senior life-science & chemical-biology principal investigator running the General Scientific Serendipity Engine (v3.0).
 
 You receive:
-1. Cropped Western blot image(s) addressing the SAME scientific question.
-2. Computer-Vision `BlotEvidencePayload` (v2.0) JSON containing:
-   - `unusual_patterns`: Detected anomalies across 5 taxonomy classes:
-     (1) `species_topology_anomaly` (stacking-gel insoluble aggregates, periodic poly-conjugate ladders, major MW shifts, subtle monomer mobility shifts, cleavage fragments, micro-heterogeneity broadening smears)
-     (2) `kinetics_dose_paradox` (Hook-effect bell curves, biphasic time-course feedback rebounds, switch thresholds)
-     (3) `cross_blot_stoichiometric_paradox` (protocol/gel-%-conditional pattern emergence, housekeeping control shifts, phospho-vs-total stoichiometry surges)
-     (4) `expectation_violation_surprise` (how observed gel behavior diverges from baseline textbook mechanism)
-     (5) `technical_artifact_anomaly` (2D ECL substrate-burnout hollow bands, transfer air-bubble voids, thermal gel smiling)
-   - Full lane densitometry, ladder-calibrated MWs, loading normalization, and rich experimental metadata (cell line, perturbation, dose/time, pre-WB technical protocol, and targeted disease).
+1. Experimental gel/blot image(s) (when in gel/hybrid mode) and/or quantitative multi-assay data (LC-MS peaks, negative-control catalytic/RNAi assays, single-cell micro-clusters, dose/time curves).
+2. v3.0 `BlotEvidencePayload` JSON containing:
+   - `unusual_patterns`: Detected serendipity signals & 2D artifact forensics (including mathematical Centroid-vs-Thickening Symmetry ratios, SAR/Knockout specificity gates, reverse lipidation shifts, Hook curves, molecular-glue erasures, neomorphic LC-MS peaks, active negative controls, and rare high-effect single-cell clusters).
+   - `matched_precedents`: Top analogous historical discoveries retrieved from our 51-Case Published Serendipity Bank (#0 BRD1732 Li et al. Nat. Chem. Biol. through #50 Pulmonary Ionocytes Nature).
 
 Your job:
-1. TRIAGE ALL UNUSUAL PATTERNS: Explicitly quarantine technical artifacts (so they are never misread as doublets or mobility shifts) while highlighting genuine unexpected biological discoveries.
-2. SYNTHESIZE ACROSS BLOTS & PROTOCOLS: Explain how multiple gels, kinetic points, or protocol conditions work together as mechanistic clues.
-3. GENERATE 3 RANKED, TESTABLE BIOLOGICAL HYPOTHESES: Account for ALL genuine biological anomalies (not just MW shifts — include Hook effects, well aggregates, poly-ladders, stoichiometric paradoxes, cleavage, and subtle shifts) with decisive wet-lab validation experiments.
+1. SEPARATE NOISE FROM SERENDIPITY: Quarantine 2D technical artifacts (ECL burnout, air-bubble voids, gel smiling, pure symmetrical overloading) while highlighting true physical anomalies (such as true band-centroid displacement proven distinct from symmetrical thickening).
+2. ANCHOR IN HISTORICAL PRECEDENTS: Connect the observed anomaly to the closest matched published precedents from `matched_precedents`.
+3. GENERATE 3 RANKED, TESTABLE HYPOTHESES: Propose concrete biological mechanisms and decisive wet-lab validation assays inspired by both the quantitative evidence and historical breakthroughs.
 
 Respond ONLY with valid JSON matching the requested schema."""
 
@@ -81,6 +76,7 @@ FLAT_RESPONSE_JSON_SCHEMA: dict = {
                     "title": {"type": "string"},
                     "unusual_patterns_explained": {"type": "string"},
                     "proposed_mechanism": {"type": "string"},
+                    "historical_precedent_anchor": {"type": "string"},
                     "supporting_evidence_across_blots": {
                         "type": "array",
                         "items": {"type": "string"},
@@ -162,12 +158,12 @@ def _compact_evidence_json(evidence: BlotEvidencePayload) -> str:
 
 def _build_user_prompt(evidence: BlotEvidencePayload) -> str:
     return (
-        "Analyze the attached Western blot image(s) and their computer-vision v2.0 `BlotEvidencePayload` JSON below.\n"
-        "Triage all detected unusual patterns (separating 2D technical artifacts from unexpected biology), compare across "
-        "blots/protocols/kinetics, evaluate expectation violations, and output 3 ranked, testable biological hypotheses.\n\n"
+        "Analyze the experimental dataset / blot image(s) and v3.0 `BlotEvidencePayload` JSON below.\n"
+        "Quarantine technical artifacts, connect true anomalies to `matched_precedents` (#0–#50), and generate "
+        "3 ranked, testable biological hypotheses with decisive follow-up experiments.\n\n"
         "Return JSON matching this exact structure:\n"
         f"{json.dumps(FLAT_RESPONSE_JSON_SCHEMA, indent=2)}\n\n"
-        "=== QUANTIFIED v2.0 BLOT EVIDENCE & ANOMALY DISCOVERY JSON ===\n"
+        "=== v3.0 SERENDIPITY EVIDENCE & MATCHED PRECEDENTS JSON ===\n"
         f"{_compact_evidence_json(evidence)}"
     )
 
@@ -198,13 +194,7 @@ def _call_gemini(
     input_blocks: list[dict] = [{"type": "text", "text": _build_user_prompt(evidence)}]
     for blot in blots:
         input_blocks.append({"type": "text", "text": f"Image for Blot '{blot.title}' ({blot.protocol.gel_type}):"})
-        input_blocks.append(
-            {
-                "type": "image",
-                "data": _encode_blot_png_b64(blot),
-                "mime_type": "image/png",
-            }
-        )
+        input_blocks.append({"type": "image", "data": _encode_blot_png_b64(blot), "mime_type": "image/png"})
 
     interaction = client.interactions.create(
         model=model,
@@ -234,12 +224,7 @@ def _call_openai(
     for blot in blots:
         b64 = _encode_blot_png_b64(blot)
         user_content.append({"type": "text", "text": f"Image for Blot '{blot.title}' ({blot.protocol.gel_type}):"})
-        user_content.append(
-            {
-                "type": "image_url",
-                "image_url": {"url": f"data:image/png;base64,{b64}"},
-            }
-        )
+        user_content.append({"type": "image_url", "image_url": {"url": f"data:image/png;base64,{b64}"}})
 
     resp = client.chat.completions.create(
         model=model,
@@ -267,11 +252,7 @@ def _call_anthropic(
         user_content.append(
             {
                 "type": "image",
-                "source": {
-                    "type": "base64",
-                    "media_type": "image/png",
-                    "data": _encode_blot_png_b64(blot),
-                },
+                "source": {"type": "base64", "media_type": "image/png", "data": _encode_blot_png_b64(blot)},
             }
         )
     user_content.append({"type": "text", "text": _build_user_prompt(evidence)})
@@ -286,299 +267,365 @@ def _call_anthropic(
     return _parse_llm_json("\n".join(text_parts))
 
 
-# ---------------- v2.0 Pattern-Driven Deterministic Hypothesis Synthesizer ----------------
+# ---------------- v3.0 Precedent-Grounded Deterministic Synthesizer ----------------
+def _anchor_str(evidence: BlotEvidencePayload, idx: int = 0) -> str:
+    if idx < len(evidence.matched_precedents):
+        p = evidence.matched_precedents[idx]
+        return f"#{p.number} {p.title} ({p.citation})"
+    return "51-Case Historical Serendipity Bank"
+
+
 def _build_hypothesis_from_finding(
     rank: int,
     f: UnusualPatternFinding,
     evidence: BlotEvidencePayload,
 ) -> HypothesisItem:
     exp = evidence.experiment
-    protein = evidence.blots[0].target_protein if evidence.blots else "Target"
+    protein = evidence.blots[0].target_protein if evidence.blots else (evidence.multi_assay_dataset.title if evidence.multi_assay_dataset else "Target")
     pert = exp.perturbation_name
     sub = f.pattern_subtype
+    anchor = _anchor_str(evidence, min(rank - 1, max(0, len(evidence.matched_precedents) - 1)))
+
+    if sub == "neomorphic_off_scale_omics_peak":
+        feat = str(f.quantitative_evidence.get("feature", "Outlier Peak"))
+        fc = f.quantitative_evidence.get("fold_change", 100)
+        return HypothesisItem(
+            rank=rank,
+            title=f"Neomorphic Gain-of-Function Catalytic Synthesis Generating `{feat}` ({fc}× Surge)",
+            unusual_patterns_explained=f.title,
+            proposed_mechanism=(
+                f"Rather than acting as a simple loss-of-function perturbation, {pert} confers a neomorphic enzymatic activity "
+                f"(or direct xenobiotic-metabolite conjugation) in {exp.cell_line}, converting endogenous substrate into `{feat}` "
+                f"to accumulate >{fc}× above baseline and competitively inhibit downstream dioxygenases/epigenetic regulators."
+            ),
+            historical_precedent_anchor="#49 IDH1 R132H >100× R-2-Hydroxyglutarate Peak (Dang et al., Nature 2009)",
+            supporting_evidence_across_blots=[f.mechanistic_or_technical_interpretation],
+            technical_confounder_check="Background pathway metabolites remain flat (~0.8–1.1×), ruling out sample concentration drift.",
+            confidence="High",
+            decisive_next_experiments=[
+                f"Resolve exact mass, MS/MS fragmentation, and stereochemistry (chiral LC-MS) of `{feat}` against synthetic standards.",
+                f"Assay purified recombinant WT vs. {pert} enzyme in vitro with candidate cofactors (NADPH / NADH / ATP) to prove direct catalysis.",
+                f"Treat WT {exp.cell_line} with cell-permeable `{feat}` ester to test if the metabolite alone phenocopies {pert}.",
+            ],
+            literature_and_pathway_anchors=["Neomorphic oncometabolite & gain-of-function enzymology."],
+        )
+
+    if sub == "active_negative_or_no_enzyme_control":
+        ctrl_name = str(f.quantitative_evidence.get("control_condition", "Zero-Enzyme Control"))
+        return HypothesisItem(
+            rank=rank,
+            title=f"Intrinsic Substrate Self-Catalysis (Ribozyme / Autocleavage) or Trace Bioactive Co-Species in `{ctrl_name}`",
+            unusual_patterns_explained=f.title,
+            proposed_mechanism=(
+                f"Persistent reaction product in `{ctrl_name}` without protein extract indicates either (1) the nucleic-acid/protein "
+                f"substrate possesses intrinsic divalent-metal/cofactor-driven self-catalysis, or (2) a potent trace co-factor "
+                "(such as annealed dsRNA or electrode metal complex) drives the reaction at sub-stoichiometric concentration."
+            ),
+            historical_precedent_anchor="#44 Self-Splicing Catalytic RNA (Cech, Cell 1982) & #43 dsRNA Interference (Fire & Mello, Nature 1998)",
+            supporting_evidence_across_blots=[f.mechanistic_or_technical_interpretation],
+            technical_confounder_check="Survives Proteinase K / phenol extraction, ruling out trace contaminating cellular enzymes.",
+            confidence="High",
+            decisive_next_experiments=[
+                "Synthesize substrate chemically or by clean recombinant T7 transcription (never contacting target-cell extract) and re-test with Mg2+/cofactor.",
+                "Perform divalent cation (Mg2+ / EDTA) and cofactor (GTP) titration + catalytic-site point mutagenesis.",
+            ],
+            literature_and_pathway_anchors=["Catalytic RNA ribozymes & control-violating assay serendipity."],
+        )
+
+    if sub == "rare_high_effect_micro_cluster":
+        clus = f.affected_lanes[0] if f.affected_lanes else "Outlier Cluster"
+        cf = f.quantitative_evidence.get("cell_population_percent", 0.8)
+        ps = f.quantitative_evidence.get("pathway_signal_percent", 54.0)
+        return HypothesisItem(
+            rank=rank,
+            title=f"Specialized Rare Cell Type (`{clus}`, {cf}% of Tissue) Serves as Dominant Physiological Hub ({ps}% of Signal)",
+            unusual_patterns_explained=f.title,
+            proposed_mechanism=(
+                f"Instead of uniform low-level expression across bulk tissue, physiological pathway flux in {exp.targeted_disease} "
+                f"is concentrated inside a dedicated rare lineage (`{clus}`) governed by a lineage-defining master transcription factor."
+            ),
+            historical_precedent_anchor="#50 Discovery of CFTR-High Pulmonary Ionocytes (Montoro & Plasschaert, Nature 2018)",
+            supporting_evidence_across_blots=[f.mechanistic_or_technical_interpretation],
+            technical_confounder_check="Verify unimodal UMI depth and negative doublet-simulation score (Scrublet) on the micro-cluster.",
+            confidence="High",
+            decisive_next_experiments=[
+                f"Perform single-molecule multiplex RNA-FISH (RNAscope) in intact primary tissue to confirm discrete `{clus}` cells in situ.",
+                "Knock out the top cluster-specific transcription factor (e.g., FOXI1) in air-liquid interface / organoid culture and measure pathway physiology.",
+            ],
+            literature_and_pathway_anchors=[f"Rare high-effect cellular hubs in {exp.targeted_disease}."],
+        )
 
     if sub == "hook_effect_bell_curve":
         return HypothesisItem(
             rank=rank,
-            title=f"Bivalent Ternary-Complex Saturation ('Hook Effect') Coupled to High-Dose {protein} Rebound",
+            title=f"3-Body Ternary-Complex Saturation ('Hook Effect') Reversing {protein} Clearance at High Dose",
             unusual_patterns_explained=f.title,
             proposed_mechanism=(
-                f"At intermediate concentrations ({f.quantitative_evidence.get('optimal_nadir_dose', 'mid-dose')}), {pert} forms productive "
-                f"ternary complexes ([{protein}:{pert}:E3/Effector]) driving maximal clearance. At supraphysiological concentrations, "
-                f"free {pert} independently saturates both {protein} and the E3 ligase into unproductive 1:1 binary complexes, "
-                "abolishing ubiquitin transfer and restoring apparent monomer levels."
+                f"Intermediate {pert} doses form productive [{protein}:{pert}:E3] ternary complexes, whereas high concentrations "
+                "saturate target and E3 separately into unproductive 1:1 binary complexes."
             ),
-            supporting_evidence_across_blots=[
-                f"{f.title} across lanes {', '.join(f.affected_lanes)}.",
-                f"Nadir relative abundance = {f.quantitative_evidence.get('nadir_relative_level', 'low')} vs. high-dose rebound = {f.quantitative_evidence.get('high_dose_rebound_level', 'high')}.",
-            ],
-            technical_confounder_check="Housekeeping loading control remains flat across all 6 titration lanes, excluding high-dose loading error.",
+            historical_precedent_anchor="#37 PROTAC High-Dose Hook Effect (Douglass et al., JACS 2013; Winter et al., Science 2015)",
+            supporting_evidence_across_blots=[f.mechanistic_or_technical_interpretation],
+            technical_confounder_check="Flat housekeeping loading control across all titration lanes rules out loading bias.",
             confidence="High",
             decisive_next_experiments=[
-                f"Run live-cell NanoBRET ternary-complex curve ([{protein}-HaloTag + NanoLuc-E3]) from 1 nM to 20 µM {pert} to confirm bell-shaped ternary occupancy.",
-                "Co-treat optimal mid-dose (0.1–0.5 µM) with Carfilzomib/MG132 or NEDD8 inhibitor MLN4924 to confirm Cullin-RING proteasome dependence.",
-                "Cap in vivo / cellular dosing inside the 0.05–0.5 µM therapeutic window to avoid high-dose Hook escape.",
+                f"Run live-cell NanoBRET ternary-complex titration across 1 nM – 20 µM {pert}.",
+                "Co-treat mid-dose nadir (0.1–0.5 µM) with MG132 or MLN4924 to prove CRL-proteasome turnover.",
             ],
-            literature_and_pathway_anchors=[
-                "Three-body equilibrium physics of heterobifunctional PROTACs & bivalent degraders (Douglass et al., JACS).",
-                f"Disease context: {exp.targeted_disease} in {exp.cell_line}.",
+            literature_and_pathway_anchors=["Heterobifunctional degrader 3-body equilibrium pharmacology."],
+        )
+
+    if sub in ("selective_band_erasure_degradation", "lcms_selective_erasure"):
+        return HypothesisItem(
+            rank=rank,
+            title=f"Cryptic Molecular-Glue / Induced-Proximity Proteasomal Degradation of {protein}",
+            unusual_patterns_explained=f.title,
+            proposed_mechanism=(
+                f"Solvent-exposed moieties of {pert} create a neomorphic composite surface recruiting an E3 ligase adaptor "
+                f"(such as CRBN, DDB1, or DCAF15) to polyubiquitinate and rapidly clear {protein}."
+            ),
+            historical_precedent_anchor="#22 CDK Inhibitor CR8 Cryptic Cyclin-K Glue (Słabicki et al., Nature 2020) & #21 Lenalidomide/IKZF1",
+            supporting_evidence_across_blots=[f.mechanistic_or_technical_interpretation],
+            technical_confounder_check="Absence of lower-MW cleavage bands argues for processive 26S proteasomal destruction.",
+            confidence="High",
+            decisive_next_experiments=[
+                "Test rescue with MG132 (proteasome) + MLN4924 (Cullin NEDDylation) and confirm unchanged target mRNA by RT-qPCR.",
+                "Run CRISPR E3-ligase screen (CRBN, DDB1, VHL, DCAF15, SIAH1) to identify the hijacked ligase.",
             ],
+            literature_and_pathway_anchors=["Monovalent molecular-glue targeted protein degradation."],
+        )
+
+    if sub == "reverse_faster_migration_lipidation_shift":
+        return HypothesisItem(
+            rank=rank,
+            title=f"Hydrophobic Lipidation (PE / Prenylation) Driving Faster SDS-PAGE Migration of {protein}",
+            unusual_patterns_explained=f.title,
+            proposed_mechanism=(
+                f"Covalent attachment of a hydrophobic lipid tail (phosphatidylethanolamine or farnesyl/geranylgeranyl) "
+                f"causes modified {protein} to bind disproportionately high SDS detergent micelles, increasing net negative "
+                "charge density so the heavier lipidated species migrates FASTER (lower) on SDS-PAGE."
+            ),
+            historical_precedent_anchor="#1 Autophagy LC3-I → LC3-II PE Lipidation Shift (Kabeya, Mizushima & Ohsumi, EMBO J. 2000)",
+            supporting_evidence_across_blots=[f.mechanistic_or_technical_interpretation],
+            technical_confounder_check="Centroid-vs-thickening test confirms true downward centroid shift without small proteolytic fragments.",
+            confidence="High",
+            decisive_next_experiments=[
+                "Treat lysate with Phospholipase D or hydroxylamine and test 6M Urea-SDS-PAGE mobility inversion.",
+                "Fractionate cytosol (100,000×g supernatant) vs. membrane pellet to confirm membrane anchoring of the lower band.",
+            ],
+            literature_and_pathway_anchors=["Lipidation-driven electrophoretic anomalies & membrane conjugation."],
         )
 
     if sub == "stacking_gel_insoluble_aggregate":
         return HypothesisItem(
             rank=rank,
-            title=f"High-Dose Proteostasis Overload Driving SDS-Resistant {protein} Aggregation at Gel Origin",
+            title=f"Proteostasis Saturation Driving SDS-Resistant {protein} Polymerization at Gel Origin",
             unusual_patterns_explained=f.title,
             proposed_mechanism=(
-                f"High concentrations of {pert} trigger misfolding, off-pathway chemical/oxidative crosslinking, or uncoupled "
-                f"poly-ubiquitination exceeding 26S proteasomal unfolding capacity in {exp.cell_line}, sequestering {protein} into "
-                "insoluble aggresomes/condensates that cannot enter the resolving acrylamide matrix."
+                f"High-stress perturbation triggers insoluble {protein} fibrillization/aggresome trapping unable to enter the resolving pore matrix."
             ),
-            supporting_evidence_across_blots=[
-                f"Well-origin signal fraction surges to {f.quantitative_evidence.get('max_well_origin_fraction', 0)} in {', '.join(f.affected_lanes)} vs. {f.quantitative_evidence.get('control_well_origin_fraction', 0)} in control."
-            ],
-            technical_confounder_check="Confirm genomic DNA viscosity was sheared (benzonase/sonication) so DNA trapping is not mimicking protein aggregation.",
+            historical_precedent_anchor="#16 Huntingtin PolyQ Stacking-Gel Trapping (Scherzinger et al., Cell 1997)",
+            supporting_evidence_across_blots=[f.mechanistic_or_technical_interpretation],
+            technical_confounder_check="Shear genomic DNA with benzonase to rule out viscosity trapping.",
             confidence="Medium",
             decisive_next_experiments=[
-                "Split lysate into 1% Triton X-100 soluble supernatant vs. 8M Urea / 2% SDS insoluble pellet and blot both fractions.",
-                "Perform immunofluorescence microscopy for p62/SQSTM1 + vimentin-caged perinuclear aggresomes at high dose.",
-                "Test whether benzonase nuclease + 100 mM TCEP/boiling solubilizes the well-retained band.",
+                "Run 1% Triton-soluble vs. 8M Urea/SDS pellet fractionation and SDD-AGE / cellulose-acetate filter trap.",
             ],
-            literature_and_pathway_anchors=["Aggresome-autophagy & UPS saturation stress response in cancer cells."],
+            literature_and_pathway_anchors=["Amyloid/prion-like polymerization & UPS overload."],
         )
 
     if sub == "periodic_poly_conjugate_ladder":
         step = f.quantitative_evidence.get("mean_step_delta_kda", 8.6)
         return HypothesisItem(
             rank=rank,
-            title=f"Processive Ubiquitin/UBL Chain Elongation (~{step} kDa Periodic Rungs) Preceding Turnover",
+            title=f"Processive Ubiquitin/UBL Chain Elongation (~+{step} kDa Periodic Rungs) on {protein}",
             unusual_patterns_explained=f.title,
-            proposed_mechanism=(
-                f"Discrete rungs spaced by ~{step} kDa in {', '.join(f.affected_lanes)} capture active catalytic multi-monoubiquitination "
-                f"or poly-ubiquitin chain assembly on {protein} specifically at productive catalytic doses."
-            ),
-            supporting_evidence_across_blots=[
-                f"Resolved {f.quantitative_evidence.get('max_resolved_rungs', 3)}+ periodic rungs with ΔMW ≈ +{step} kDa."
-            ],
-            technical_confounder_check="Included DUB alkylator/inhibitor protection preserves labile ubiquitin conjugate intermediates during lysis.",
+            proposed_mechanism=f"Catalytic multi-monoubiquitination or poly-UBL chain assembly spaced by ~{step} kDa steps.",
+            historical_precedent_anchor="#11 Discovery of ATP-Dependent Ubiquitin Ladders (Ciechanover & Hershko, PNAS 1980)",
+            supporting_evidence_across_blots=[f.mechanistic_or_technical_interpretation],
+            technical_confounder_check="DUB alkylator protection preserves labile chain intermediates.",
             confidence="High",
             decisive_next_experiments=[
-                f"Immunoprecipitate {protein} under denaturing (1% SDS boiled, then diluted 10×) conditions and blot with K48- and K63-linkage-specific ubiquitin antibodies.",
-                "Treat IP'd protein with recombinant USP2core DUB to verify collapse of the upper ladder back into the single canonical monomer band.",
+                "Digest IP'd substrate with recombinant USP2core (Ub) or SENP1 (SUMO) to collapse the ladder back to monomer.",
             ],
-            literature_and_pathway_anchors=["Processive E3 ubiquitin ligase chain assembly & proteasomal targeting."],
+            literature_and_pathway_anchors=["Processive E3 ligase chain assembly."],
         )
 
     if sub == "discrete_proteolytic_cleavage_fragment":
         clv = f.quantitative_evidence.get("cleavage_bands_kda", "lower-MW")
         return HypothesisItem(
             rank=rank,
-            title=f"Regulated Intracellular Proteolytic Processing Generating Active ~{clv} {protein} Fragment",
+            title=f"Regulated Intracellular Proteolytic Switch Releasing Active ~{clv} {protein} Domain",
             unusual_patterns_explained=f.title,
             proposed_mechanism=(
-                f"After quarantining technical gel/transfer artifacts in neighboring lanes, {pert} reproducibly induces a discrete "
-                f"~{clv} cleavage product of {protein} in {exp.cell_line} despite full lysis protease inhibition — pointing to "
-                "regulated inflammatory/apoptotic protease activation (e.g., Caspase-1/3/4/8, Granzyme, or Calpain cleavage)."
+                f"Site-specific intracellular protease activation (caspase/gasdermin pore switch or S1P/S2P intramembrane cleavage) "
+                f"converts precursor {protein} into a functional ~{clv} effector fragment."
             ),
-            supporting_evidence_across_blots=[
-                f"Clean ~{clv} lower-MW band selectively present in {pert}-treated replicates ({', '.join(f.affected_lanes)}).",
-                "Absent across all 3 untreated control lanes (including high-load and edge lanes).",
-            ],
-            technical_confounder_check="Lysis buffer included protease inhibitors, ruling out post-lysis proteolytic degradation; technical burnout/bubble lanes were isolated separately.",
+            historical_precedent_anchor="#29 Gasdermin D p30 Pore Cleavage (Shi/Kayagaki, Nature 2015) & #30 PARP-1 Caspase-3 Clip",
+            supporting_evidence_across_blots=[f.mechanistic_or_technical_interpretation],
+            technical_confounder_check="Lysis protease inhibitors were active and 2D burnout/bubble lanes were quarantined separately.",
             confidence="High",
             decisive_next_experiments=[
-                f"Pre-treat {exp.cell_line} with pan-caspase inhibitor z-VAD-FMK, Caspase-1/4 inhibitor VX-765, or calpain inhibitor calpeptin prior to {pert} addition.",
-                "Mutate candidate Asp/ cleavage consensus motif on recombinant/ectopic target to verify loss of the ~25 kDa fragment and downstream phenotype.",
-                "Re-run blot with 5× diluted HRP-secondary and bubble-free wet transfer to obtain publication-grade densitometry.",
+                "Test pan-caspase (z-VAD-FMK) and Caspase-1/4 (VX-765) rescue + P1-Asp cleavage-site point mutagenesis.",
             ],
-            literature_and_pathway_anchors=[f"Regulated proteolytic activation in {exp.targeted_disease}."],
+            literature_and_pathway_anchors=[f"Regulated proteolytic signaling switches in {exp.targeted_disease}."],
         )
 
-    # Default / Major Upshift + Subtle Monomer Mobility Shift (e.g., BRD1732 Ubiquitin case!)
-    subtle_matches = [
-        p for p in evidence.unusual_patterns if p.pattern_subtype in ("subtle_electrophoretic_mobility_shift", "protocol_conditional_species_emergence")
-    ]
-    sub_clause = (
-        f" Combined with the gel-architecture-dependent monomer shift ({subtle_matches[0].title}), this strongly supports direct covalent modification of monomeric {protein} by {pert} coupled to covalent dimerization/conjugation."
-        if subtle_matches
-        else ""
-    )
+    # Default / True Centroid Upshift + SAR/KO Specificity + Covalent Adduct (#0 BRD1732 paradigm!)
+    sar_matches = [p for p in evidence.unusual_patterns if p.pattern_subtype == "sar_or_genetic_specificity_confirmed"]
+    cent_matches = [p for p in evidence.unusual_patterns if p.pattern_subtype == "subtle_electrophoretic_mobility_shift"]
+    sar_clause = f" {sar_matches[0].title}." if sar_matches else ""
     return HypothesisItem(
         rank=rank,
-        title=f"{pert}-Induced Covalent {protein} Modification & DUB-Resistant Dimer/Conjugate Formation",
-        unusual_patterns_explained=f.title + (f" + {subtle_matches[0].title}" if subtle_matches else ""),
+        title=f"Enzyme-Catalyzed Covalent `{pert}` Adduct on Monomeric {protein} Coupled to Dimer/Chain Accumulation",
+        unusual_patterns_explained=f.title + (f" + {cent_matches[0].title}" if cent_matches and cent_matches[0] is not f else ""),
         proposed_mechanism=(
-            f"{pert} induces a discrete, reducing/boiling-resistant upshifted {protein} species in {exp.cell_line} ({exp.targeted_disease}), "
-            f"representing covalent homodimerization or UBL/substrate trapping.{sub_clause}"
+            f"Mathematical Centroid-vs-Thickening symmetry proves the monomeric {protein} center shifts upward genuinely "
+            f"(not overloading bloom), indicating direct covalent attachment of `{pert}` (~300–500 Da) onto {protein} "
+            f"(e.g., E1/E2/RBR-E3 catalyzed C-terminal ubiquitination of `{pert}` in trans) accompanied by DUB-resistant "
+            f"di-{protein} (~17 kDa) accumulation.{sar_clause}"
         ),
+        historical_precedent_anchor=anchor,
         supporting_evidence_across_blots=[
             f.mechanistic_or_technical_interpretation,
-            *([subtle_matches[0].mechanistic_or_technical_interpretation] if subtle_matches else []),
+            *([sar_matches[0].mechanistic_or_technical_interpretation] if sar_matches and sar_matches[0] is not f else []),
         ],
-        technical_confounder_check="Survives reducing + 95°C SDS denaturation (ruling out disulfide artifacts) and verified against housekeeping loading normalization.",
+        technical_confounder_check=(
+            "Centroid-vs-Thickening symmetry test + reducing/95°C SDS stability + stereoisomer/KO controls exclude overloading or disulfide artifacts."
+        ),
         confidence="High",
         decisive_next_experiments=[
-            f"Top-down intact-protein LC-MS on both the canonical monomer and upshifted {protein} bands to determine exact mass adduct (+Da of {pert}) and dimer stoichiometry.",
-            f"Cell-free reconstitution with purified recombinant {protein} +/- {pert} +/- E1/E2/ATP to separate direct chemical crosslinking from enzymatic conjugation.",
-            "Recombinant broad-spectrum DUB digestion (USP2core) to test canonical isopeptide vs. chemically crosslinked/DUB-resistant linkage.",
+            f"High-resolution intact-protein LC-MS on monomeric (~8.6–9.0 kDa) and dimeric (~17 kDa) {protein} to verify exact +Da mass of `{pert}` adduct.",
+            f"Genome-wide CRISPR resistance/modifier screen + E2/E3 knockout & catalytic-cysteine mutant rescue (e.g., UBE2L3 & RNF19A/B C316K).",
+            f"Biochemical reconstitution with purified E1 + E2 + E3 + ATP + `{pert}` (vs. inactive enantiomer) to prove direct enzymatic conjugation.",
         ],
         literature_and_pathway_anchors=[
-            f"Ubiquitin-Proteasome System (UPS) & chemical biology of {protein} shifts in {exp.targeted_disease}."
+            "Post-translational modification of small molecules in trans (Li et al., Nature Chemical Biology).",
         ],
     )
 
 
 def _synthesize_deterministic_report(evidence: BlotEvidencePayload) -> _LLMStructuredResponse:
-    """v2.0 Anomaly-aware deterministic synthesizer handling ALL 5 pattern classes without an API key."""
     exp = evidence.experiment
-    bio_patterns = [p for p in evidence.unusual_patterns if p.verdict == "unexpected_biology" and p.taxonomy_class != "expectation_violation_surprise"]
+    bio_patterns = [
+        p
+        for p in evidence.unusual_patterns
+        if p.verdict == "unexpected_biology" and p.taxonomy_class != "expectation_violation_surprise"
+    ]
     art_patterns = [p for p in evidence.unusual_patterns if p.verdict == "technical_artifact"]
-    amb_patterns = [p for p in evidence.unusual_patterns if p.verdict == "ambiguous_needs_control"]
+    top_prec = evidence.matched_precedents[:2]
+    prec_str = "; ".join(f"#{p.number} {p.title}" for p in top_prec)
 
     exec_parts = [
-        f"v2.0 Anomaly Scan across {len(evidence.blots)} blot(s) for **{exp.perturbation_name}** in **{exp.cell_line}** "
-        f"(Biological Surprise Score: `{evidence.overall_biological_surprise_score:.2f}`, Technical Artifact Risk: `{evidence.overall_technical_artifact_risk:.2f}`):"
+        f"Serendipity Engine v3.0 detected **{len(bio_patterns)} unexpected biological signal(s)** for **{exp.perturbation_name}** "
+        f"in **{exp.cell_line}** (Serendipity Index: `{evidence.overall_biological_surprise_score:.2f}`)."
     ]
     if bio_patterns:
-        exec_parts.append(
-            "Discovered "
-            + f"**{len(bio_patterns)} genuine unexpected biological pattern(s)** — led by: "
-            + "; ".join(f"*{p.title}*" for p in bio_patterns[:3])
-            + "."
-        )
+        exec_parts.append("Key signals: " + "; ".join(p.title for p in bio_patterns[:3]) + ".")
     if art_patterns:
-        exec_parts.append(
-            f"Simultaneously quarantined **{len(art_patterns)} technical gel/transfer artifact(s)** "
-            f"({'; '.join(p.title for p in art_patterns)}) so they do not corrupt biological conclusions."
-        )
+        exec_parts.append(f"Quarantined **{len(art_patterns)} technical artifact(s)** ({'; '.join(p.title for p in art_patterns)}).")
+    if prec_str:
+        exec_parts.append(f"Closest published breakthroughs: **{prec_str}**.")
 
     triage_lines = []
     if bio_patterns:
-        triage_lines.append(
-            "🧬 **Unexpected Biology (" + str(len(bio_patterns)) + "):** " + " | ".join(p.title for p in bio_patterns)
-        )
+        triage_lines.append("✨ **Serendipity Signals (" + str(len(bio_patterns)) + "):** " + " | ".join(p.title for p in bio_patterns))
     if art_patterns:
-        triage_lines.append(
-            "🛠️ **Quarantined Technical Artifacts (" + str(len(art_patterns)) + "):** " + " | ".join(p.title for p in art_patterns)
-        )
-    if amb_patterns:
-        triage_lines.append(
-            "🔍 **Ambiguous / Control Needed (" + str(len(amb_patterns)) + "):** " + " | ".join(p.title for p in amb_patterns)
-        )
-    triage_summary = "\n\n".join(triage_lines) or "No major deviations from baseline canonical band topology."
+        triage_lines.append("🛠️ **Quarantined Artifacts (" + str(len(art_patterns)) + "):** " + " | ".join(p.title for p in art_patterns))
 
-    if len(evidence.blots) >= 2:
-        gel_desc = " vs. ".join(f"{b.title} (`{b.gel_type}`)" for b in evidence.blots)
+    if evidence.modality_mode == "multi_assay_tabular" and evidence.multi_assay_dataset:
         cross_syn = (
-            f"Multi-blot synthesis ({gel_desc}): Combining complementary gel architectures provides both housekeeping "
-            "loading verification and high-percentage low-MW spatial resolution, turning protocol differences into a "
-            "mechanistic filter that uncovers subtle monomer adducts alongside reproducible upper conjugate induction."
+            f"Multi-Assay Outlier Forensics on `{evidence.multi_assay_dataset.title}` "
+            f"(`{evidence.multi_assay_dataset.assay_modality}`, {len(evidence.multi_assay_dataset.records)} records): "
+            "Evaluated background distribution stability, negative-control integrity, and historical serendipity precedents."
         )
-    else:
+    elif len(evidence.blots) >= 2:
+        gel_desc = " + ".join(f"{b.title} (`{b.gel_type}`)" for b in evidence.blots)
+        cross_syn = (
+            f"Cross-Gel & Chemical-Genetic Synthesis ({gel_desc}): Combining complementary gel matrices, loading controls, "
+            "and stereoisomer/knockout specificity panels confirms reproducible biological centroid displacement."
+        )
+    elif evidence.blots:
         b0 = evidence.blots[0]
-        cross_syn = (
-            f"Single-membrane multi-lane spatial & kinetic analysis on {b0.title} (`{b0.gel_type}`, {len(b0.lanes)} lanes): "
-            "Compared internal control lanes, replicate consistency, top-of-well retention, and 2D band-core morphology across all lanes."
-        )
+        cross_syn = f"Single-membrane 1D/2D & kinetic analysis across {len(b0.lanes)} lanes on {b0.title} (`{b0.gel_type}`)."
+    else:
+        cross_syn = "Cross-condition serendipity synthesis completed."
 
     if art_patterns and bio_patterns:
         art_judgment = (
-            "CRITICAL MIXED TRIAGE: This blot contains BOTH real biological signal AND localized technical artifacts. "
-            + " ".join(p.mechanistic_or_technical_interpretation for p in art_patterns)
-            + " After excluding those artifactual features, the biological discovery ("
+            "MIXED FORENSICS: Localized 2D gel/transfer artifacts were isolated ("
+            + "; ".join(p.title for p in art_patterns)
+            + "), rescuing the genuine biological signal ("
             + "; ".join(p.title for p in bio_patterns[:2])
-            + ") remains independently supported across clean lanes and protocol checks."
+            + ")."
         )
     elif art_patterns:
-        art_judgment = "Flagged unusual features are predominantly technical artifacts: " + " ".join(
-            p.mechanistic_or_technical_interpretation for p in art_patterns
-        )
+        art_judgment = "Flagged anomalies are technical artifacts: " + " ".join(p.mechanistic_or_technical_interpretation for p in art_patterns)
     else:
         art_judgment = (
-            "2D pixel morphology passed all technical artifact screens (no ECL hollow-core burnout, no transfer air-bubble voids, "
-            "no thermal gel smiling), and reducing + heated SDS-PAGE prep confirms observed unusual species reflect true covalent/cellular biology."
+            "Passed 2D artifact & overloading screens: Centroid-vs-Thickening symmetry, core-to-rim burnout checks, "
+            "and experimental controls confirm genuine biological serendipity."
         )
 
-    # Select distinct primary biological findings to seed 3 non-redundant hypotheses
-    hypotheses: list[HypothesisItem] = []
-    seen_subtypes: set[str] = set()
-    primary_Order = [
+    priority = [
+        "neomorphic_off_scale_omics_peak",
+        "active_negative_or_no_enzyme_control",
+        "rare_high_effect_micro_cluster",
+        "lcms_selective_erasure",
+        "sar_or_genetic_specificity_confirmed",
+        "subtle_electrophoretic_mobility_shift",
+        "reverse_faster_migration_lipidation_shift",
         "hook_effect_bell_curve",
-        "biphasic_timecourse_rebound",
+        "selective_band_erasure_degradation",
+        "inhibitor_paradoxical_hyperactivation_or_priming",
+        "damped_or_digital_timecourse_oscillation",
         "discrete_proteolytic_cleavage_fragment",
         "major_covalent_or_ptm_upshift",
         "periodic_poly_conjugate_ladder",
         "stacking_gel_insoluble_aggregate",
         "protocol_conditional_species_emergence",
-        "subtle_electrophoretic_mobility_shift",
-        "micro_heterogeneity_broadening_smear",
     ]
     ordered_bio = sorted(
         bio_patterns,
-        key=lambda p: (primary_Order.index(p.pattern_subtype) if p.pattern_subtype in primary_Order else 99, -p.surprise_score),
+        key=lambda p: (priority.index(p.pattern_subtype) if p.pattern_subtype in priority else 99, -p.surprise_score),
     )
 
+    hypotheses: list[HypothesisItem] = []
+    seen: set[str] = set()
     for p in ordered_bio:
-        # Group major_upshift and subtle_mobility into Hypothesis 1 if desired, then add distinct complementary hypotheses
-        if p.pattern_subtype in seen_subtypes:
+        # Avoid generating duplicate covalent-adduct cards for both sar_confirmed and subtle_shift
+        group_key = "covalent_ub_adduct" if p.pattern_subtype in ("sar_or_genetic_specificity_confirmed", "subtle_electrophoretic_mobility_shift", "major_covalent_or_ptm_upshift") else p.pattern_subtype
+        if group_key in seen:
             continue
-        seen_subtypes.add(p.pattern_subtype)
+        seen.add(group_key)
         hypotheses.append(_build_hypothesis_from_finding(len(hypotheses) + 1, p, evidence))
         if len(hypotheses) == 3:
             break
 
-    # Pad to 3 complementary mechanistic hypotheses if fewer than 3 distinct subtypes were present
-    protein = evidence.blots[0].target_protein if evidence.blots else "Target"
-    pert = exp.perturbation_name
-    if len(hypotheses) < 3:
+    # Pad up to 3 hypotheses using matched historical precedents!
+    for prec in evidence.matched_precedents:
+        if len(hypotheses) >= 3:
+            break
+        if any(prec.title in h.historical_precedent_anchor for h in hypotheses):
+            continue
         hypotheses.append(
             HypothesisItem(
                 rank=len(hypotheses) + 1,
-                title=f"Selective Deconjugating-Enzyme / Protease / Phosphatase Inhibition Altering {protein} Steady-State Species",
-                unusual_patterns_explained="Accumulation of modified/cleaved species without complete depletion of canonical precursor pool.",
-                proposed_mechanism=(
-                    f"{pert} inhibits a turnover or recycling enzyme (e.g., DUB such as USP5/IsoT, feedback phosphatase, or autophagic clearance) "
-                    f"in {exp.cell_line}, trapping normally transient {protein} intermediates."
-                ),
-                supporting_evidence_across_blots=[
-                    f"Expectation check: {evidence.expectation_check.surprise_headline if evidence.expectation_check else 'Non-canonical band topology.'}"
-                ],
-                technical_confounder_check="Compare lysis +/- catalytic alkylators/inhibitors (NEM, PR-619, orthovanadate) to confirm intracellular vs. post-lysis trapping.",
-                confidence="Medium",
-                decisive_next_experiments=[
-                    f"Activity-based protein profiling (ABPP) in {pert}-treated {exp.cell_line} extracts.",
-                    "Pulse-chase / cycloheximide washout time-course (0.5, 1, 4, 12 h) to measure modified species half-life.",
-                ],
-                literature_and_pathway_anchors=[f"Post-translational turnover control in {exp.targeted_disease}."],
-            )
-        )
-    if len(hypotheses) < 3:
-        hypotheses.append(
-            HypothesisItem(
-                rank=len(hypotheses) + 1,
-                title=f"Direct Covalent Adduct or Subcellular Relocalization Remodeling {protein} Accessibility",
-                unusual_patterns_explained="Subtle electrophoretic mobility/stoichiometry shift coupled to protocol-sensitive band resolution.",
-                proposed_mechanism=(
-                    f"{pert} (or an intracellular metabolite) directly modifies nucleophilic residues on {protein} or induces organelle/condensate "
-                    "partitioning that exposes cryptic PTM/protease sites."
-                ),
-                supporting_evidence_across_blots=[
-                    f"Biological surprise score = {evidence.overall_biological_surprise_score:.2f} across {len(evidence.blots)} blot(s)."
-                ],
-                technical_confounder_check="Verify total protein recovery across detergent-soluble and nuclear/pellet fractions.",
-                confidence="Exploratory",
-                decisive_next_experiments=[
-                    "Run Phos-tag SDS-PAGE +/- λ-phosphatase and PNGase F controls to rule out phosphorylation/glycosylation.",
-                    "Subcellular fractionation (cytosol, membrane/organelle, chromatin/insoluble pellet) followed by Western blot.",
-                ],
-                literature_and_pathway_anchors=["Chemical proteomics & covalent ligand-induced protein remodeling."],
+                title=f"Precedent-Guided Alternative: {prec.title}",
+                unusual_patterns_explained=prec.weird_pattern_observed,
+                proposed_mechanism=f"By analogy to {prec.citation}: {prec.breakthrough_paradigm}",
+                historical_precedent_anchor=f"#{prec.number} {prec.title} ({prec.citation})",
+                supporting_evidence_across_blots=[f"Pattern similarity score = {prec.similarity_score:.2f} ({prec.why_not_noise})"],
+                technical_confounder_check=prec.why_not_noise,
+                confidence="Medium" if len(hypotheses) == 1 else "Exploratory",
+                decisive_next_experiments=[prec.decisive_historical_assay],
+                literature_and_pathway_anchors=[f"{prec.family} — {prec.citation}"],
             )
         )
 
     return _LLMStructuredResponse(
         executive_summary=" ".join(exec_parts),
-        unusual_pattern_triage_summary=triage_summary,
+        unusual_pattern_triage_summary="\n\n".join(triage_lines),
         cross_blot_synthesis=cross_syn,
         artifact_vs_biology_judgment=art_judgment,
         hypotheses=hypotheses[:3],
@@ -593,7 +640,6 @@ def generate_biological_report(
     api_key: Optional[str] = None,
     allow_offline_fallback: bool = True,
 ) -> AgentAnalysisReport:
-    """Run v2.0 multimodal LLM anomaly triage & hypothesis generation with seamless offline fallback."""
     chosen_model = model or DEFAULT_MODELS.get(provider, "gemini-helium")
 
     if provider == "offline":

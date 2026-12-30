@@ -1,15 +1,13 @@
-"""Layer 1B: 5-Class Western Blot Unusual Pattern & Biological Anomaly Discovery Engine (v2.0).
+"""Layer 1B (v3.0): General Gel/Blot Unusual Pattern & Serendipity Scanner Across All 51 Published Archetypes.
 
-Scans 1D lane profiles, 2D band morphology, quantitative dose/time series, cross-blot stoichiometry,
-and textbook biological expectations across 5 taxonomy classes:
-1. `species_topology_anomaly`: stacking-gel aggregates, periodic poly-conjugate ladders, major MW shifts,
-   subtle monomer mobility shifts, cleavage fragments, micro-heterogeneity smears, isoform dominance inversions.
-2. `kinetics_dose_paradox`: PROTAC/bivalent Hook-effect bell curves, biphasic feedback rebounds, switch thresholds.
-3. `cross_blot_stoichiometric_paradox`: protocol-conditional pattern emergence, housekeeping control shifts,
-   modified-vs-total fractional stoichiometry surges.
-4. `expectation_violation_surprise`: textbook mechanism expectation vs. observed gel reality.
-5. `technical_artifact_anomaly`: 2D ECL substrate-burnout hollow bands, transfer air-bubble voids,
-   thermal gel smiling/tilt distortion, detector saturation clipping.
+Covers:
+1. Centroid-vs-Thickening Symmetry Discrimination (`#0 BRD1732`, `#2 KRAS G12C`, `#3 PINK1 pSer65-Ub`, `#10 GPX4`)
+2. Paradoxical Faster / Reverse Lipidation Migration (`#1 LC3-II`, `#9 RAS CAAX`)
+3. SAR Stereoisomer & Genetic Knockout Specificity Gate (`BRD` vs `BRD-E`/`BRD-D`; `WT` vs `UBE2L3 E2-KO` / `RNF19A/B KO`)
+4. Stacking-Gel Aggregates (`#16 Huntingtin PolyQ`), Periodic Poly-Ladders (`#11–#14`), Discrete Cleavages (`#29–#36`)
+5. Selective Rapid Band Erasure (`#21–#25` Molecular Glues & SERDs) & Paradoxical Inhibitor-Hijacked Surges (`#26`, `#38`, `#39`)
+6. Hook-Effect Rebounds (`#37`), Biphasic Feedback Waves & Multi-Peak Damped Oscillations (`#40 NF-κB`, `#41 p53`)
+7. 2D Pixel Artifact Forensics: ECL Hollow Burnout, Transfer Air-Bubble Voids & Thermal Gel Smiling
 """
 
 from __future__ import annotations
@@ -29,9 +27,10 @@ def discover_unusual_patterns(
     experiment: ExperimentContext,
     blots: list[BlotInput],
     analyses: list[SingleBlotAnalysis],
+    extra_findings: list[UnusualPatternFinding] | None = None,
 ) -> tuple[list[UnusualPatternFinding], ExpectationCheckResult, float, float]:
-    """Run all 5 anomaly detector classes and return (findings, expectation_check, bio_surprise, artifact_risk)."""
-    findings: list[UnusualPatternFinding] = []
+    """Run all v3.0 serendipity & artifact detectors and return (findings, expectation_check, bio_surprise, artifact_risk)."""
+    findings: list[UnusualPatternFinding] = list(extra_findings or [])
 
     for blot, analysis in zip(blots, analyses):
         art_findings = _scan_technical_artifact_anomalies(blot, analysis)
@@ -43,8 +42,9 @@ def discover_unusual_patterns(
             ),
             default=0.0,
         )
-        findings.extend(_scan_species_topology_anomalies(blot, analysis, smile_sag_px=smile_sag_px))
+        findings.extend(_scan_species_topology_anomalies(experiment, blot, analysis, smile_sag_px=smile_sag_px))
         findings.extend(_scan_kinetics_and_dose_paradoxes(blot, analysis))
+        findings.extend(_scan_sar_and_genetic_ko_specificity(blot, analysis))
         findings.extend(art_findings)
 
     findings.extend(_scan_cross_blot_paradoxes(blots, analyses))
@@ -52,14 +52,13 @@ def discover_unusual_patterns(
     expectation_result, exp_findings = _evaluate_expectation_vs_observation(experiment, analyses, findings)
     findings.extend(exp_findings)
 
-    # Sort highest surprise/severity first so key discoveries surface at the top
     findings.sort(key=lambda f: f.surprise_score, reverse=True)
 
     bio_scores = [f.surprise_score for f in findings if f.verdict == "unexpected_biology"]
     art_scores = [f.surprise_score for f in findings if f.verdict == "technical_artifact"]
 
     overall_bio_surprise = round(
-        float(min(1.0, max(bio_scores, default=0.0) + 0.08 * max(0, len(bio_scores) - 1))),
+        float(min(1.0, max(bio_scores, default=0.0) + 0.07 * max(0, len(bio_scores) - 1))),
         3,
     )
     overall_artifact_risk = round(
@@ -70,15 +69,16 @@ def discover_unusual_patterns(
     return findings, expectation_result, overall_bio_surprise, overall_artifact_risk
 
 
-# ---------------- Class 1: Species & Topology Anomalies ----------------
+# ---------------- Class 1: Species Topology, Centroid-vs-Thickening, Glues & Paradoxical Priming ----------------
 def _scan_species_topology_anomalies(
+    experiment: ExperimentContext,
     blot: BlotInput,
     analysis: SingleBlotAnalysis,
     smile_sag_px: float = 0.0,
 ) -> list[UnusualPatternFinding]:
     out: list[UnusualPatternFinding] = []
 
-    # 1A. Stacking-gel / well-origin insoluble aggregate retention
+    # 1A. Stacking-gel / well-origin insoluble aggregate retention (#16 Huntingtin PolyQ / aggresome trapping)
     ctrl_lanes = [ln for ln in analysis.lanes if ln.is_control] or analysis.lanes[:1]
     ctrl_well_mean = float(np.mean([ln.well_origin_signal_fraction for ln in ctrl_lanes])) if ctrl_lanes else 0.0
 
@@ -100,7 +100,7 @@ def _scan_species_topology_anomalies(
                 pattern_subtype="stacking_gel_insoluble_aggregate",
                 title=f"High-MW Insoluble Aggregate Trapped at Well / Stacking Interface ({blot.title})",
                 verdict="unexpected_biology",
-                surprise_score=round(min(0.95, 0.62 + 1.1 * (max_wf - ctrl_well_mean)), 3),
+                surprise_score=round(min(0.95, 0.64 + 1.1 * (max_wf - ctrl_well_mean)), 3),
                 affected_blots=[blot.title],
                 affected_lanes=[ln.label for ln in agg_lanes],
                 quantitative_evidence={
@@ -108,18 +108,16 @@ def _scan_species_topology_anomalies(
                     "control_well_origin_fraction": round(ctrl_well_mean, 3),
                 },
                 mechanistic_or_technical_interpretation=(
-                    f"SDS-resistant high-molecular-weight {blot.target_protein} species remains trapped near the top well/stacking "
-                    "gel boundary (y_norm < 0.085), diagnostic of covalent crosslinking, amyloid/aggresome formation, or "
-                    "hyper-poly-ubiquitinated insoluble complexes induced at high perturbation stress."
+                    f"SDS-resistant high-MW {blot.target_protein} complex remains trapped at the sample-well boundary "
+                    "(y_norm < 0.085), diagnostic of amyloid/polyQ-like polymer trapping, covalent crosslinking, or UPS overload."
                 ),
                 recommended_verification=(
-                    "Fractionate detergent-soluble (NP-40/Triton) vs. insoluble pellet (8M Urea / 2% SDS + benzonase) "
-                    "or run filter-trap / SDD-AGE aggregation assay."
+                    "Fractionate 1% Triton-soluble supernatant vs. 8M Urea / 2% SDS pellet (+benzonase) or run SDD-AGE / filter-trap assay."
                 ),
             )
         )
 
-    # 1B. Periodic Poly-Conjugate Laddering (>= 3 quasi-equidistant bands in a lane)
+    # 1B. Periodic Poly-Conjugate Laddering (#11 Ubiquitin ladders, #12 SUMO, #14 ISG15, #18 BAX oligomers)
     ladder_lanes: list[str] = []
     ladder_steps: list[float] = []
     max_rungs = 0
@@ -155,18 +153,23 @@ def _scan_species_topology_anomalies(
                     "mean_step_delta_kda": avg_step,
                 },
                 mechanistic_or_technical_interpretation=(
-                    f"Regularly spaced discrete rungs separated by ~{avg_step} kDa steps strongly indicate processive "
-                    "chain elongation (e.g., mono-/di-/tri-Ubiquitin at ~8.6 kDa/step, SUMO/NEDD8 chains, or multi-site PTM)."
+                    f"Equidistant discrete rungs (~+{avg_step} kDa/step) reveal processive chain elongation "
+                    "(e.g., mono-/di-/tri-Ubiquitin at ~8.6 kDa, SUMO/NEDD8/ISG15 conjugation, or homo-oligomerization)."
                 ),
                 recommended_verification=(
-                    "Digest lysate with recombinant chain-cleaving enzyme (USP2core for Ub, SENP1 for SUMO) or probe with "
-                    "linkage-specific antibodies (K48 vs. K63 Ub)."
+                    "Digest lysate with chain-specific isopeptidases (USP2core for Ub, SENP1 for SUMO) or probe K48/K63 linkage specificity."
                 ),
             )
         )
 
-    # 1C. Condition-level shifts: discrete upshift, subtle monomer shift, cleavage, broadening smear, dominance inversion
+    # 1C. Condition-level discoveries (skipping negative SAR / KO control blocks except inside SAR comparison!)
     for s in analysis.condition_shifts:
+        if s.perturbation_role in ("inactive_analog_or_enantiomer", "genetic_ko_or_rescue_control"):
+            continue
+
+        cond_lanes = [ln.label for ln in analysis.lanes if ln.condition == s.condition]
+
+        # Discrete newly induced upper species (#12 SUMO +20 kDa, #13 NEDD8 +10 kDa, #19 5-FU ternary, #0 di-Ub +8.5 kDa)
         if s.newly_induced_or_enriched_bands_kda:
             k_str = ", ".join(f"{k:.1f} kDa" for k in s.newly_induced_or_enriched_bands_kda)
             out.append(
@@ -176,9 +179,9 @@ def _scan_species_topology_anomalies(
                     pattern_subtype="major_covalent_or_ptm_upshift",
                     title=f"Discrete Induced Upshifted {blot.target_protein} Species at ~{k_str} ({blot.title})",
                     verdict="unexpected_biology",
-                    surprise_score=round(min(0.94, 0.70 + 0.45 * abs(s.upper_ratio_delta or 0.2)), 3),
+                    surprise_score=round(min(0.94, 0.72 + 0.42 * abs(s.upper_ratio_delta or 0.2)), 3),
                     affected_blots=[blot.title],
-                    affected_lanes=[ln.label for ln in analysis.lanes if ln.condition == s.condition],
+                    affected_lanes=cond_lanes,
                     quantitative_evidence={
                         "induced_bands_kda": k_str,
                         "upper_to_canonical_ratio_control": s.upper_to_canonical_ratio_control or 0.0,
@@ -186,52 +189,113 @@ def _scan_species_topology_anomalies(
                         "ratio_delta": s.upper_ratio_delta or 0.0,
                     },
                     mechanistic_or_technical_interpretation=(
-                        f"{s.condition} induces/enriches a sharp higher-MW species (~{k_str}) under `{blot.protocol.reducing_and_boiling}`, "
-                        "pointing to covalent homodimerization, UBL/ubiquitin conjugation, or trapped covalent enzyme-substrate adduct."
+                        f"{s.condition} induces a sharp higher-MW species (~{k_str}) surviving `{blot.protocol.reducing_and_boiling}`, "
+                        "diagnostic of covalent homodimerization, UBL conjugation (Ub/SUMO/NEDD8/ISG15), or suicide-inhibitor complex."
                     ),
                     recommended_verification=(
-                        "Excise or IP the upshifted band for top-down/bottom-up LC-MS/MS and test sensitivity to non-reducing vs. "
-                        "reducing prep and enzymatic deconjugation (DUB / phosphatase / PNGase F)."
+                        "Excise/IP the upshifted species for LC-MS/MS and test deconjugation with USP2core (Ub), SENP (SUMO), or NEDP1 (NEDD8)."
                     ),
                 )
             )
 
+        # Mathematical Centroid-vs-Thickening Symmetry Test (#0 BRD1732 true upward shift vs #1 LC3-II reverse faster shift!)
         if (
-            s.canonical_mobility_shift_px is not None
-            and abs(s.canonical_mobility_shift_px) >= 2.5
+            s.centroid_shift_symmetry_verdict == "true_centroid_displacement"
+            and s.canonical_mobility_shift_px is not None
             and abs(s.canonical_mobility_shift_px) > 1.15 * smile_sag_px
-            and (s.canonical_mobility_shift_kda is None or abs(s.canonical_mobility_shift_kda) >= 0.18)
         ):
-            direction = "upward (retarded / higher apparent MW)" if s.canonical_mobility_shift_px < 0 else "downward (faster migration)"
+            if s.canonical_mobility_shift_px < 0:
+                # True Upward Centroid Displacement (#0 BRD1732, #2 KRAS G12C, #3 pSer65-Ub, #10 GPX4-RSL3)
+                out.append(
+                    UnusualPatternFinding(
+                        pattern_id=f"{blot.blot_id}_{s.condition}_true_centroid_upshift",
+                        taxonomy_class="species_topology_anomaly",
+                        pattern_subtype="subtle_electrophoretic_mobility_shift",
+                        title=(
+                            f"True Upward Band-Centroid Shift ({s.canonical_mobility_shift_kda or 0.0:+.2f} kDa / "
+                            f"{s.canonical_mobility_shift_px:+.1f} px — Proven Not Thickening) on {blot.title}"
+                        ),
+                        verdict="unexpected_biology",
+                        surprise_score=0.88,
+                        affected_blots=[blot.title],
+                        affected_lanes=cond_lanes,
+                        quantitative_evidence={
+                            "centroid_shift_px": s.canonical_mobility_shift_px,
+                            "top_halfmax_edge_shift_px": s.top_edge_shift_px or 0.0,
+                            "bottom_halfmax_edge_shift_px": s.bottom_edge_shift_px or 0.0,
+                            "centroid_vs_thickening_ratio": s.centroid_vs_thickening_ratio or 1.0,
+                            "apparent_delta_kda": s.canonical_mobility_shift_kda or 0.0,
+                        },
+                        mechanistic_or_technical_interpretation=(
+                            f"Centroid-vs-Thickening Symmetry Proof: Overloading widens a band symmetrically around Δy_centroid ≈ 0, "
+                            f"whereas here the intensity-weighted centroid shifts upward by {s.canonical_mobility_shift_px:+.2f} px "
+                            f"(top edge {s.top_edge_shift_px or 0.0:+.2f} px, bottom edge {s.bottom_edge_shift_px or 0.0:+.2f} px; "
+                            f"symmetry ratio = {s.centroid_vs_thickening_ratio or 1.0:.2f}). This proves genuine covalent small-molecule "
+                            f"adduct formation on {blot.target_protein} (as in Ub-BRD1732 / KRAS-G12C) or site-specific PTM."
+                        ),
+                        recommended_verification=(
+                            "Run top-down intact-protein LC-MS to measure the exact +Dalton covalent adduct mass on the monomer, "
+                            "and verify stereoisomer/catalytic-mutant specificity."
+                        ),
+                    )
+                )
+            else:
+                # Reverse / Faster Downward Centroid Migration (#1 LC3-I -> LC3-II lipidation, #9 RAS CAAX prenylation)
+                out.append(
+                    UnusualPatternFinding(
+                        pattern_id=f"{blot.blot_id}_{s.condition}_reverse_faster_migration",
+                        taxonomy_class="species_topology_anomaly",
+                        pattern_subtype="reverse_faster_migration_lipidation_shift",
+                        title=(
+                            f"Paradoxical Faster (Downward) Centroid Shift ({s.canonical_mobility_shift_kda or 0.0:+.2f} kDa / "
+                            f"+{s.canonical_mobility_shift_px:.1f} px) Without Fragment Loss ({blot.title})"
+                        ),
+                        verdict="unexpected_biology",
+                        surprise_score=0.85,
+                        affected_blots=[blot.title],
+                        affected_lanes=cond_lanes,
+                        quantitative_evidence={
+                            "downward_centroid_shift_px": s.canonical_mobility_shift_px,
+                            "apparent_delta_kda": s.canonical_mobility_shift_kda or 0.0,
+                            "centroid_vs_thickening_ratio": s.centroid_vs_thickening_ratio or 1.0,
+                        },
+                        mechanistic_or_technical_interpretation=(
+                            f"Canonical {blot.target_protein} band migrates FASTER (lower apparent MW) without splitting into small "
+                            "proteolytic fragments. Classic signature of hydrophobic lipidation (e.g., LC3-II PE conjugation or RAS "
+                            "prenylation/methylation binding excess negatively charged SDS) or terminal peptide processing."
+                        ),
+                        recommended_verification=(
+                            "Test sensitivity to phospholipase D / hydroxylamine (delipidation), urea-SDS-PAGE mobility inversion, "
+                            "or intact-mass LC-MS."
+                        ),
+                    )
+                )
+        elif s.centroid_shift_symmetry_verdict == "symmetrical_band_thickening":
             out.append(
                 UnusualPatternFinding(
-                    pattern_id=f"{blot.blot_id}_{s.condition}_subtle_mobility",
-                    taxonomy_class="species_topology_anomaly",
-                    pattern_subtype="subtle_electrophoretic_mobility_shift",
-                    title=(
-                        f"Subtle Canonical Monomer Mobility Shift ({s.canonical_mobility_shift_kda or 0.0:+.2f} kDa / "
-                        f"{s.canonical_mobility_shift_px:+.1f} px) on {blot.title}"
-                    ),
-                    verdict="unexpected_biology",
-                    surprise_score=0.81,
+                    pattern_id=f"{blot.blot_id}_{s.condition}_symmetrical_thickening",
+                    taxonomy_class="technical_artifact_anomaly",
+                    pattern_subtype="symmetrical_band_thickening_not_shift",
+                    title=f"Symmetrical Band Broadening Without Centroid Shift ({blot.title})",
+                    verdict="ambiguous_needs_control",
+                    surprise_score=0.58,
                     affected_blots=[blot.title],
-                    affected_lanes=[ln.label for ln in analysis.lanes if ln.condition == s.condition],
+                    affected_lanes=cond_lanes,
                     quantitative_evidence={
-                        "delta_kda": s.canonical_mobility_shift_kda or 0.0,
-                        "delta_pixels": s.canonical_mobility_shift_px,
-                        "gel_type": blot.protocol.gel_type,
+                        "centroid_shift_px": s.canonical_mobility_shift_px or 0.0,
+                        "top_edge_px": s.top_edge_shift_px or 0.0,
+                        "bottom_edge_px": s.bottom_edge_shift_px or 0.0,
+                        "fwhm_ratio": s.canonical_fwhm_ratio or 1.0,
                     },
                     mechanistic_or_technical_interpretation=(
-                        f"Sub-pixel centroid tracking reveals the canonical {blot.target_protein} monomer shifts {direction} "
-                        f"in {s.condition} lanes, characteristic of direct covalent small-molecule adduct formation (+300–900 Da), "
-                        "site-specific phosphorylation, or terminal processing."
+                        "Upper edge moved upward while lower edge expanded downward equally (Δy_centroid ≈ 0). "
+                        "Reflects higher abundance / overloading bloom rather than a true molecular-weight shift."
                     ),
-                    recommended_verification=(
-                        "Run intact-protein high-resolution LC-MS or Phos-tag SDS-PAGE +/- λ-phosphatase to determine exact mass delta in Daltons."
-                    ),
+                    recommended_verification="Dilute sample 2–4× to match control band intensity before claiming an electrophoretic shift.",
                 )
             )
 
+        # Discrete lower-MW proteolytic cleavage switch (#29 GSDMD, #30 PARP, #31 SREBP, #33 ATF6, #35 TDP-43)
         if s.cleavage_or_lower_bands_kda:
             clv_str = ", ".join(f"{k:.1f} kDa" for k in s.cleavage_or_lower_bands_kda)
             verdict = "unexpected_biology" if blot.protocol.protease_inhibitors else "ambiguous_needs_control"
@@ -242,24 +306,91 @@ def _scan_species_topology_anomalies(
                     pattern_subtype="discrete_proteolytic_cleavage_fragment",
                     title=f"Discrete Lower-MW {blot.target_protein} Cleavage Fragment (~{clv_str}) on {blot.title}",
                     verdict=verdict,
-                    surprise_score=0.79,
+                    surprise_score=0.80,
                     affected_blots=[blot.title],
-                    affected_lanes=[ln.label for ln in analysis.lanes if ln.condition == s.condition],
-                    quantitative_evidence={"cleavage_bands_kda": clv_str, "protease_inhibitors_in_lysis": str(blot.protocol.protease_inhibitors)},
+                    affected_lanes=cond_lanes,
+                    quantitative_evidence={
+                        "cleavage_bands_kda": clv_str,
+                        "protease_inhibitors_in_lysis": str(blot.protocol.protease_inhibitors),
+                    },
                     mechanistic_or_technical_interpretation=(
-                        f"Discrete lower-MW species (~{clv_str}) induced in {s.condition}"
-                        + (
-                            " despite protease inhibitor presence during lysis — supports regulated intracellular proteolysis (caspase, calpain, rhomboid, or endolysosomal processing)."
-                            if blot.protocol.protease_inhibitors
-                            else ", though absence of lysis protease inhibitors requires ruling out ex vivo degradation."
-                        )
+                        f"Sharp stoichiometric lower-MW species (~{clv_str}) induced by {s.condition} despite lysis protease "
+                        "inhibition — hallmark of regulated intracellular cleavage (caspase/gasdermin pore switch, S1P/S2P RIP, or OMA1)."
                     ),
                     recommended_verification=(
-                        "Co-treat live cells with pan-caspase (z-VAD-FMK), calpain, or lysosomal (Bafilomycin A1) inhibitors and map N-/C-terminal epitope retention."
+                        "Test rescue with z-VAD-FMK (caspases), VX-765, or Bafilomycin A1, and check nuclear/membrane fractionation."
                     ),
                 )
             )
 
+        # Selective Rapid Band Erasure — Cryptic Molecular Glue / SERD / Degrader (#21 IMiDs, #22 CR8/Cyclin K, #23 Indisulam)
+        if (
+            ((s.canonical_band_fold_change is not None and s.canonical_band_fold_change <= 0.28) or s.total_signal_fold_change <= 0.28)
+            and not s.cleavage_or_lower_bands_kda
+            and not any(ln.dose_value is not None for ln in analysis.lanes)
+        ):
+            is_surprise_glue = experiment.perturbation_mechanism_class not in (
+                "degrader_or_protac_or_molecular_glue",
+                "genetic_knockdown_or_knockout",
+            )
+            out.append(
+                UnusualPatternFinding(
+                    pattern_id=f"{blot.blot_id}_{s.condition}_band_erasure",
+                    taxonomy_class="species_topology_anomaly",
+                    pattern_subtype="selective_band_erasure_degradation",
+                    title=f"Rapid Selective {blot.target_protein} Band Erasure ({s.total_signal_fold_change:.2f}× Remaining) on {blot.title}",
+                    verdict="unexpected_biology",
+                    surprise_score=0.92 if is_surprise_glue else 0.76,
+                    affected_blots=[blot.title],
+                    affected_lanes=cond_lanes,
+                    quantitative_evidence={
+                        "remaining_fold_change": s.total_signal_fold_change,
+                        "mechanism_class_prior": experiment.perturbation_mechanism_class,
+                    },
+                    mechanistic_or_technical_interpretation=(
+                        f"{blot.target_protein} protein band vanishes without lower-MW cleavage fragments. "
+                        + (
+                            "Because the perturbation was NOT expected to be a degrader, strongly suspect cryptic **molecular glue "
+                            "degradation** (like CR8 → DDB1 → Cyclin K or IMiD → CRBN → IKZF1/3), polymerization-triggered turnover (BI-3802), "
+                            "or hydrophobic unfolding (SERD)!"
+                            if is_surprise_glue
+                            else "Consistent with targeted proteasomal or autophagic protein clearance."
+                        )
+                    ),
+                    recommended_verification=(
+                        "Check mRNA stability by RT-qPCR and test rescue with MG132/Carfilzomib (proteasome) + MLN4924 (Cullin-RING NEDDylation)."
+                    ),
+                )
+            )
+
+        # Paradoxical Inhibitor-Induced Surge ("Inhibitor-Hijacked Priming" #26 AKT, #38 BRAF Dimer Paradox, #39 mTOR/p-AKT)
+        if (
+            experiment.perturbation_mechanism_class == "enzyme_or_kinase_inhibitor"
+            and s.total_signal_fold_change >= 1.65
+        ):
+            out.append(
+                UnusualPatternFinding(
+                    pattern_id=f"{blot.blot_id}_{s.condition}_inhibitor_paradox_surge",
+                    taxonomy_class="expectation_violation_surprise",
+                    pattern_subtype="inhibitor_paradoxical_hyperactivation_or_priming",
+                    title=f"Paradoxical {s.total_signal_fold_change:.2f}× {blot.target_protein} Surge Under Catalytic Inhibitor ({blot.title})",
+                    verdict="unexpected_biology",
+                    surprise_score=0.91,
+                    affected_blots=[blot.title],
+                    affected_lanes=cond_lanes,
+                    quantitative_evidence={"fold_change_under_inhibitor": s.total_signal_fold_change},
+                    mechanistic_or_technical_interpretation=(
+                        f"Catalytic inhibitor {s.condition} paradoxically INCREASES {blot.target_protein} ({s.total_signal_fold_change:.2f}×). "
+                        "Classic signature of (1) conformational phosphatase shielding ('inhibitor-hijacked kinase priming' as in ATP-competitive "
+                        "AKT inhibitors), (2) allosteric protomer transactivation (BRAF→CRAF dimer paradox), or (3) relief of negative feedback (mTORC1→p-AKT)."
+                    ),
+                    recommended_verification=(
+                        "Compare ATP-competitive vs. allosteric inhibitor, blot downstream substrate phosphorylation, and test gatekeeper mutant."
+                    ),
+                )
+            )
+
+        # Micro-heterogeneity broadening smear
         if (s.canonical_fwhm_ratio is not None and s.canonical_fwhm_ratio >= 1.48) or s.smear_index_delta >= 0.13:
             out.append(
                 UnusualPatternFinding(
@@ -270,32 +401,107 @@ def _scan_species_topology_anomalies(
                     verdict="unexpected_biology",
                     surprise_score=0.73,
                     affected_blots=[blot.title],
-                    affected_lanes=[ln.label for ln in analysis.lanes if ln.condition == s.condition],
+                    affected_lanes=cond_lanes,
                     quantitative_evidence={
                         "fwhm_broadening_ratio": s.canonical_fwhm_ratio or 1.0,
                         "smear_index_delta": s.smear_index_delta,
                     },
                     mechanistic_or_technical_interpretation=(
-                        "Band profile broadens into a heterogeneous envelope without detector saturation, consistent with "
-                        "heterogeneous N-/O-glycosylation maturation, multi-site hyper-phosphorylation, or poly-ubiquitin smearing."
+                        "Band widens into a diffuse envelope without detector saturation, consistent with heterogeneous glycosylation, "
+                        "hyper-phosphorylation (#5 pRb / #7 Tau), or poly-ubiquitin/ISG15 chains."
                     ),
-                    recommended_verification="Treat lysate with PNGase F / Endo H (glycosylation), λ-phosphatase, or USP2core (ubiquitin chains).",
+                    recommended_verification="Digest lysate with PNGase F, λ-phosphatase, or USP2core DUB.",
                 )
             )
 
     return out
 
 
-# ---------------- Class 2: Non-Linear Dose & Time-Course Paradoxes ----------------
+# ---------------- SAR Stereoisomer & Genetic KO Specificity Gate (#0 BRD1732 Panel a & c) ----------------
+def _scan_sar_and_genetic_ko_specificity(
+    blot: BlotInput,
+    analysis: SingleBlotAnalysis,
+) -> list[UnusualPatternFinding]:
+    out: list[UnusualPatternFinding] = []
+    active_shifts = [s for s in analysis.condition_shifts if s.perturbation_role == "active_perturbation"]
+    neg_controls = [
+        s
+        for s in analysis.condition_shifts
+        if s.perturbation_role in ("inactive_analog_or_enantiomer", "genetic_ko_or_rescue_control")
+    ]
+    if not active_shifts or not neg_controls:
+        return out
+
+    act = active_shifts[0]
+    act_has_signal = (
+        bool(act.newly_induced_or_enriched_bands_kda)
+        or act.centroid_shift_symmetry_verdict == "true_centroid_displacement"
+        or abs(act.upper_ratio_delta or 0.0) >= 0.08
+    )
+    if not act_has_signal:
+        return out
+
+    abolished_groups: list[str] = []
+    act_ratio = abs(act.upper_ratio_delta or 0.0)
+    act_mob = act.canonical_mobility_shift_px or 0.0
+    for nc in neg_controls:
+        nc_ratio = abs(nc.upper_ratio_delta or 0.0)
+        nc_mob = nc.canonical_mobility_shift_px or 0.0
+        nc_upper_suppressed = (not nc.newly_induced_or_enriched_bands_kda) or (
+            act_ratio >= 0.08 and nc_ratio <= 0.48 * act_ratio
+        )
+        same_dir_mob = nc_mob if (nc_mob * act_mob > 0) else 0.0
+        nc_shift_suppressed = abs(same_dir_mob) <= 0.40 * max(1.5, abs(act_mob))
+        if nc_upper_suppressed and (nc_shift_suppressed or act.centroid_shift_symmetry_verdict != "true_centroid_displacement"):
+            abolished_groups.append(f"{nc.condition} ({nc.perturbation_role.replace('_', ' ')})")
+
+    if abolished_groups:
+        is_ko = any("genetic" in g for g in abolished_groups)
+        label_kind = "Enzymatic Knockout Specificity" if is_ko else "Stereochemical SAR Specificity"
+        out.append(
+            UnusualPatternFinding(
+                pattern_id=f"{blot.blot_id}_sar_ko_specificity",
+                taxonomy_class="cross_blot_stoichiometric_paradox",
+                pattern_subtype="sar_or_genetic_specificity_confirmed",
+                title=(
+                    f"{label_kind} Confirmed on {blot.title}: Active `{act.condition}` Shift Completely Abolished in "
+                    f"{', '.join(g.split(' (')[0] for g in abolished_groups)}"
+                ),
+                verdict="unexpected_biology",
+                surprise_score=0.95,
+                affected_blots=[blot.title],
+                affected_lanes=[ln.label for ln in analysis.lanes],
+                quantitative_evidence={
+                    "active_condition": act.condition,
+                    "active_centroid_shift_px": act.canonical_mobility_shift_px or 0.0,
+                    "active_upper_ratio_delta": act.upper_ratio_delta or 0.0,
+                    "abolished_in": "; ".join(abolished_groups),
+                },
+                mechanistic_or_technical_interpretation=(
+                    f"Gold-standard chemical-genetic proof: Both the upshifted conjugate and monomer centroid shift observed in "
+                    f"`{act.condition}` disappear completely in `{', '.join(abolished_groups)}` on the exact same membrane. "
+                    "This rules out nonspecific chemical reactivity or gel distortion and proves enzyme-catalyzed, stereospecific modification."
+                ),
+                recommended_verification=(
+                    "Reconstitute KO cells with WT vs. catalytic-dead point-mutant enzyme (e.g., RING2 Cys→Lys) to lock in catalytic mechanism."
+                ),
+            )
+        )
+
+    return out
+
+
+# ---------------- Class 2: Non-Linear Dose, Time-Course & Oscillatory Paradoxes (#37–#42) ----------------
 def _scan_kinetics_and_dose_paradoxes(
     blot: BlotInput,
     analysis: SingleBlotAnalysis,
 ) -> list[UnusualPatternFinding]:
     out: list[UnusualPatternFinding] = []
 
-    # 2A. Dose-response Hook Effect (Bell-shaped or U-shaped non-monotonic reversal)
+    # Only treat as a single dose curve when there is 1 active treatment group (multi-group screens handled per-block)
+    non_ctrl_conds = {ln.condition for ln in analysis.lanes if not ln.is_control}
     dose_lanes = [ln for ln in analysis.lanes if ln.dose_value is not None]
-    if len(dose_lanes) >= 4:
+    if len(dose_lanes) >= 4 and len(non_ctrl_conds) <= 1:
         ordered = sorted(dose_lanes, key=lambda ln: float(ln.dose_value or 0.0))
         vals = [
             sum(b.normalized_intensity for b in ln.bands if b.band_role == "canonical_species")
@@ -307,7 +513,6 @@ def _scan_kinetics_and_dose_paradoxes(
         min_idx = int(np.argmin(rel))
         max_idx = int(np.argmax(rel))
 
-        # U-shaped Hook effect (classic PROTAC / molecular-glue high-dose ternary complex saturation!)
         if 0 < min_idx < len(rel) - 1 and rel[min_idx] <= 0.55 and (rel[-1] - rel[min_idx]) >= 0.28:
             out.append(
                 UnusualPatternFinding(
@@ -329,27 +534,23 @@ def _scan_kinetics_and_dose_paradoxes(
                         "high_dose_rebound_level": round(rel[-1], 3),
                     },
                     mechanistic_or_technical_interpretation=(
-                        f"Target depletion peaks at intermediate dose ({ordered[min_idx].label}) and paradoxically reverses at "
-                        f"high dose ({ordered[-1].label}). This is the hallmark biophysical Hook Effect of heterobifunctional degraders "
-                        "(PROTACs) or bivalent recruiters, where excess compound saturates E3 and target into unproductive binary "
-                        "complexes instead of productive ternary [Target:Compound:E3] complexes (or triggers insoluble aggregation)."
+                        f"Target depletion peaks at intermediate dose ({ordered[min_idx].label}) and reverses at high dose "
+                        f"({ordered[-1].label}) — hallmark 3-body PROTAC / bivalent-ligand Hook Effect."
                     ),
                     recommended_verification=(
-                        "Measure ternary vs. binary complex formation by NanoBRET / AlphaLISA across the same log-dose range and "
-                        "verify proteasome dependence at the optimal mid-dose via MG132 / Carfilzomib or MLN4924 rescue."
+                        "Run live-cell NanoBRET ternary-complex titration and verify proteasome/NEDD8 dependence at mid-dose."
                     ),
                 )
             )
-        # Inverted-U bell-shaped induction reversal
-        elif 0 < max_idx < len(rel) - 1 and rel[max_idx] >= 1.80 and (rel[max_idx] - rel[-1]) >= 0.55:
+        elif 0 < max_idx < len(rel) - 1 and rel[max_idx] >= 1.75 and (rel[max_idx] - rel[-1]) >= 0.55:
             out.append(
                 UnusualPatternFinding(
                     pattern_id=f"{blot.blot_id}_bell_shaped_induction",
                     taxonomy_class="kinetics_dose_paradox",
                     pattern_subtype="hook_effect_bell_curve",
-                    title=f"Bell-Shaped Dose Paradox: Peak at {ordered[max_idx].label} ({rel[max_idx]:.2f}×) with High-Dose Collapse",
+                    title=f"Bell-Shaped Dose Paradox: Mid-Dose Peak at {ordered[max_idx].label} ({rel[max_idx]:.2f}×) with High-Dose Collapse",
                     verdict="unexpected_biology",
-                    surprise_score=0.87,
+                    surprise_score=0.88,
                     affected_blots=[blot.title],
                     affected_lanes=[ln.label for ln in ordered],
                     quantitative_evidence={
@@ -358,14 +559,14 @@ def _scan_kinetics_and_dose_paradoxes(
                         "high_dose_relative_level": round(rel[-1], 3),
                     },
                     mechanistic_or_technical_interpretation=(
-                        "Mid-dose pathway activation reverses at high concentration, suggesting bivalent receptor/scaffold Hook saturation, "
-                        "secondary off-target cytotoxicity/translational shutoff, or high-dose insoluble partitioning."
+                        "Low/mid-dose activation followed by high-dose shutdown — classic BRAF-inhibitor dimer transactivation paradox "
+                        "(#38: single-protomer drug occupancy activates partner CRAF, whereas saturating high dose blocks both protomers!)."
                     ),
-                    recommended_verification="Measure cell viability / nascent translation (puromycin blot) and soluble-vs-pellet partitioning at high dose.",
+                    recommended_verification="Test RAF dimerization by co-IP and compare RAS-mutant vs. BRAF-V600E genetic backgrounds.",
                 )
             )
 
-    # 2B. Time-course Biphasic Rebound / Adaptive Feedback Relief
+    # Time-course Biphasic Rebound & Multi-Wave Oscillations (#40 NF-κB / IκBα, #41 p53 pulses)
     time_lanes = [ln for ln in analysis.lanes if ln.time_hours is not None]
     if len(time_lanes) >= 4:
         ordered_t = sorted(time_lanes, key=lambda ln: float(ln.time_hours or 0.0))
@@ -376,51 +577,54 @@ def _scan_kinetics_and_dose_paradoxes(
         ]
         base_t = max(1e-6, vals_t[0])
         rel_t = [v / base_t for v in vals_t]
-        min_t = int(np.argmin(rel_t))
-        max_t = int(np.argmax(rel_t))
-        if 0 < min_t < len(rel_t) - 1 and rel_t[min_t] <= 0.60 and (rel_t[-1] - rel_t[min_t]) >= 0.35:
+
+        # Count significant direction reversals (>= 0.25 relative swing) for multi-wave oscillation (#40/#41)
+        diffs = [rel_t[k + 1] - rel_t[k] for k in range(len(rel_t) - 1) if abs(rel_t[k + 1] - rel_t[k]) >= 0.22]
+        sign_flips = sum(1 for k in range(len(diffs) - 1) if diffs[k] * diffs[k + 1] < 0)
+        if sign_flips >= 2:
             out.append(
                 UnusualPatternFinding(
-                    pattern_id=f"{blot.blot_id}_biphasic_rebound",
+                    pattern_id=f"{blot.blot_id}_timecourse_oscillation",
                     taxonomy_class="kinetics_dose_paradox",
-                    pattern_subtype="biphasic_timecourse_rebound",
-                    title=f"Biphasic Time-Course Rebound: Acute Suppression ({ordered_t[min_t].time_hours:g}h) → Late Rebound ({ordered_t[-1].time_hours:g}h)",
+                    pattern_subtype="damped_or_digital_timecourse_oscillation",
+                    title=f"Multi-Wave Temporal Oscillation Across Time-Course ({sign_flips + 1} Phases on {blot.title})",
                     verdict="unexpected_biology",
-                    surprise_score=0.89,
+                    surprise_score=0.92,
                     affected_blots=[blot.title],
                     affected_lanes=[ln.label for ln in ordered_t],
-                    quantitative_evidence={
-                        "acute_nadir_hours": ordered_t[min_t].time_hours or 0.0,
-                        "nadir_rel": round(rel_t[min_t], 3),
-                        "late_rebound_rel": round(rel_t[-1], 3),
-                    },
+                    quantitative_evidence={"direction_reversals": sign_flips, "relative_trajectory": str([round(x, 2) for x in rel_t])},
                     mechanistic_or_technical_interpretation=(
-                        "Initial pathway/protein suppression rebounds at later timepoints — classic adaptive relief of negative feedback "
-                        "(e.g., RTK upregulation after MAPK/PI3K blockade), compensatory transcriptional resynthesis, or compound metabolic clearance."
+                        "Alternating troughs and rebounds across timepoints reveal delayed negative-feedback oscillation "
+                        "(like NF-κB/IκBα damped waves or p53–MDM2 digital DNA-damage pulses) rather than noisy blotting."
                     ),
-                    recommended_verification="Refresh compound mid-timecourse (rules out drug degradation) and run qPCR / cycloheximide chase.",
+                    recommended_verification="Sample every 15–30 min with live-cell fluorescent reporter imaging to quantify oscillation period.",
                 )
             )
-        elif 0 < max_t < len(rel_t) - 1 and rel_t[max_t] >= 1.75 and (rel_t[max_t] - rel_t[-1]) >= 0.55:
-            out.append(
-                UnusualPatternFinding(
-                    pattern_id=f"{blot.blot_id}_transient_pulse",
-                    taxonomy_class="kinetics_dose_paradox",
-                    pattern_subtype="biphasic_timecourse_rebound",
-                    title=f"Acute Transient Signaling Pulse Peaking at {ordered_t[max_t].time_hours:g}h Followed by Feedback Attenuation",
-                    verdict="unexpected_biology",
-                    surprise_score=0.82,
-                    affected_blots=[blot.title],
-                    affected_lanes=[ln.label for ln in ordered_t],
-                    quantitative_evidence={
-                        "peak_hours": ordered_t[max_t].time_hours or 0.0,
-                        "peak_rel": round(rel_t[max_t], 3),
-                        "late_rel": round(rel_t[-1], 3),
-                    },
-                    mechanistic_or_technical_interpretation="Rapid transient induction followed by homeostatic negative-feedback desensitization or receptor/substrate turnover.",
-                    recommended_verification="Profile induced negative-feedback regulators (e.g., DUSPs, SOCS, IκBα, MDM2) across the same timepoints.",
+        else:
+            min_t = int(np.argmin(rel_t))
+            max_t = int(np.argmax(rel_t))
+            if 0 < min_t < len(rel_t) - 1 and rel_t[min_t] <= 0.60 and (rel_t[-1] - rel_t[min_t]) >= 0.35:
+                out.append(
+                    UnusualPatternFinding(
+                        pattern_id=f"{blot.blot_id}_biphasic_rebound",
+                        taxonomy_class="kinetics_dose_paradox",
+                        pattern_subtype="biphasic_timecourse_rebound",
+                        title=f"Biphasic Time-Course Rebound: Acute Drop ({ordered_t[min_t].time_hours:g}h) → Late Rebound ({ordered_t[-1].time_hours:g}h)",
+                        verdict="unexpected_biology",
+                        surprise_score=0.89,
+                        affected_blots=[blot.title],
+                        affected_lanes=[ln.label for ln in ordered_t],
+                        quantitative_evidence={
+                            "acute_nadir_hours": ordered_t[min_t].time_hours or 0.0,
+                            "nadir_rel": round(rel_t[min_t], 3),
+                            "late_rebound_rel": round(rel_t[-1], 3),
+                        },
+                        mechanistic_or_technical_interpretation=(
+                            "Initial inhibition rebounds at late timepoints — classic negative-feedback relief (#39 mTOR/AKT, MEK/RTK) or transcriptional resynthesis."
+                        ),
+                        recommended_verification="Refresh compound mid-course and check upstream receptor/feedback phosphorylation.",
+                    )
                 )
-            )
 
     return out
 
@@ -432,7 +636,6 @@ def _scan_cross_blot_paradoxes(
 ) -> list[UnusualPatternFinding]:
     out: list[UnusualPatternFinding] = []
 
-    # 3A. Housekeeping Loading-Control Perturbation Check
     for blot, analysis in zip(blots, analyses):
         if analysis.has_loading_control:
             ctrl_lc = [ln.loading_control_intensity for ln in analysis.lanes if ln.is_control and ln.loading_control_intensity is not None]
@@ -452,14 +655,12 @@ def _scan_cross_blot_paradoxes(
                             affected_lanes=[ln.label for ln in analysis.lanes if not ln.is_control],
                             quantitative_evidence={"treated_vs_control_loading_ratio": round(ratio, 3)},
                             mechanistic_or_technical_interpretation=(
-                                f"Loading control ({blot.loading_control_name}) differs systematically ({ratio:.2f}×) between treated and control lanes. "
-                                "Could reflect unequal BCA/protein loading OR genuine perturbation of housekeeping expression/cell viability (e.g., metabolic shift or apoptosis)."
+                                f"Loading control ({blot.loading_control_name}) shifts systematically ({ratio:.2f}×) with treatment."
                             ),
-                            recommended_verification="Verify total protein loading with Ponceau S / Stain-Free total-protein membrane stain independent of single housekeeping genes.",
+                            recommended_verification="Verify total protein with Ponceau S / Stain-Free membrane stain.",
                         )
                     )
 
-    # 3B. Protocol-Conditional Species / Mobility Shift Emergence across companion blots of the same target
     if len(analyses) >= 2:
         by_protein: dict[str, list[tuple[BlotInput, SingleBlotAnalysis]]] = {}
         for b, a in zip(blots, analyses):
@@ -468,11 +669,17 @@ def _scan_cross_blot_paradoxes(
         for _, group in by_protein.items():
             if len(group) < 2:
                 continue
+            # Only compare gel-% protocol emergence when the two blots actually use DIFFERENT gel percentages/protocols!
+            distinct_gels = len({b.protocol.gel_type.lower().strip() for b, _ in group}) >= 2
+            if not distinct_gels:
+                continue
+
             subtle_present = []
             subtle_absent = []
             for b, a in group:
                 has_sub = any(
-                    (s.canonical_mobility_shift_px is not None and abs(s.canonical_mobility_shift_px) >= 2.5)
+                    s.perturbation_role == "active_perturbation"
+                    and s.centroid_shift_symmetry_verdict == "true_centroid_displacement"
                     and (s.canonical_mobility_shift_kda is None or abs(s.canonical_mobility_shift_kda) >= 0.18)
                     for s in a.condition_shifts
                 )
@@ -484,18 +691,18 @@ def _scan_cross_blot_paradoxes(
             if subtle_present and subtle_absent:
                 b_hi, a_hi = subtle_present[0]
                 b_lo, _ = subtle_absent[0]
-                s_hi = a_hi.condition_shifts[0]
+                s_hi = next(s for s in a_hi.condition_shifts if s.centroid_shift_symmetry_verdict == "true_centroid_displacement")
                 out.append(
                     UnusualPatternFinding(
                         pattern_id="cross_blot_protocol_conditional_mobility",
                         taxonomy_class="cross_blot_stoichiometric_paradox",
                         pattern_subtype="protocol_conditional_species_emergence",
                         title=(
-                            f"Gel-Architecture-Dependent Discovery: Monomer Mobility Shift Resolved on `{b_hi.protocol.gel_type}` "
+                            f"Gel-Architecture-Dependent Discovery: True Monomer Centroid Shift Resolved on `{b_hi.protocol.gel_type}` "
                             f"({s_hi.canonical_mobility_shift_kda or 0.0:+.2f} kDa) While Compressed on `{b_lo.protocol.gel_type}`"
                         ),
                         verdict="unexpected_biology",
-                        surprise_score=0.85,
+                        surprise_score=0.87,
                         affected_blots=[b_lo.title, b_hi.title],
                         affected_lanes=[ln.label for ln in a_hi.lanes if not ln.is_control],
                         quantitative_evidence={
@@ -505,18 +712,13 @@ def _scan_cross_blot_paradoxes(
                             "resolved_delta_px": s_hi.canonical_mobility_shift_px or 0.0,
                         },
                         mechanistic_or_technical_interpretation=(
-                            f"Cross-blot synthesis shows why comparing both protocols was essential: `{b_lo.protocol.gel_type}` proves equal "
-                            f"housekeeping loading and major upper-band induction, while the tighter pore matrix of `{b_hi.protocol.gel_type}` "
-                            f"physically separates modified vs. unmodified monomeric {b_hi.target_protein} (+{abs(s_hi.canonical_mobility_shift_kda or 0.0):.2f} kDa), "
-                            "revealing a small covalent adduct or PTM on the monomer itself."
+                            f"`{b_lo.protocol.gel_type}` verifies equal loading and upper-band induction, while `{b_hi.protocol.gel_type}` "
+                            f"expands the low-MW mesh to separate covalently modified monomeric {b_hi.target_protein} (+{abs(s_hi.canonical_mobility_shift_kda or 0.0):.2f} kDa)."
                         ),
-                        recommended_verification=(
-                            "Use >= 12–15% Bis-Tris (MES) or Tricine-SDS-PAGE for routine monomer-adduct tracking and confirm adduct mass by intact LC-MS."
-                        ),
+                        recommended_verification="Standardize on >= 12–15% Bis-Tris (MES) or Phos-tag / Tricine gels for sub-kDa adduct assays.",
                     )
                 )
 
-        # 3C. Cross-Target Modified-vs-Total Stoichiometry Paradox
         primary_blots = [a for a in analyses if a.target_role == "primary_target" and a.condition_shifts]
         ptm_blots = [a for a in analyses if a.target_role == "modified_form_or_ptm" and a.condition_shifts]
         if primary_blots and ptm_blots:
@@ -529,7 +731,7 @@ def _scan_cross_blot_paradoxes(
                         pattern_id="cross_blot_stoichiometry_paradox",
                         taxonomy_class="cross_blot_stoichiometric_paradox",
                         pattern_subtype="phospho_to_total_stoichiometry_surge",
-                        title=f"Stoichiometric Paradox: Modified Form Surges ({ptm_fc:.2f}×) Despite Total Protein Depletion ({tot_fc:.2f}×)",
+                        title=f"Stoichiometric Paradox: Modified Form Surges ({ptm_fc:.2f}×) Despite Total Protein Drop ({tot_fc:.2f}×)",
                         verdict="unexpected_biology",
                         surprise_score=0.90,
                         affected_blots=[primary_blots[0].title, ptm_blots[0].title],
@@ -537,13 +739,12 @@ def _scan_cross_blot_paradoxes(
                         quantitative_evidence={
                             "modified_fold_change": ptm_fc,
                             "total_protein_fold_change": tot_fc,
-                            "per_molecule_stoichiometry_fold_change": round(stoich_ratio, 2),
+                            "per_molecule_stoichiometry_surge": round(stoich_ratio, 2),
                         },
                         mechanistic_or_technical_interpretation=(
-                            f"Fractional modification stoichiometry per remaining protein molecule increases {stoich_ratio:.1f}×, "
-                            "suggesting modification-coupled degradation (degron phosphorylation/ubiquitination) where modified molecules are actively turning over."
+                            f"Per-molecule PTM stoichiometry surges {stoich_ratio:.1f}× while total protein drops — diagnostic of PTM-triggered degron turnover."
                         ),
-                        recommended_verification="Co-treat with proteasome inhibitor (MG132/Bortezomib) to test if hyper-modified total protein accumulates dramatically.",
+                        recommended_verification="Co-treat with MG132 to trap the hyper-modified species before proteasomal destruction.",
                     )
                 )
 
@@ -557,24 +758,18 @@ def _evaluate_expectation_vs_observation(
     prior_findings: list[UnusualPatternFinding],
 ) -> tuple[ExpectationCheckResult, list[UnusualPatternFinding]]:
     mech = experiment.perturbation_mechanism_class
-    target = analyses[0].target_protein if analyses else "target protein"
+    target = analyses[0].target_protein if analyses else "target feature"
 
     if experiment.expected_textbook_outcome.strip():
         baseline_exp = experiment.expected_textbook_outcome.strip()
     elif mech == "degrader_or_protac_or_molecular_glue":
-        baseline_exp = (
-            f"Monotonic dose-dependent proteasome-mediated depletion of canonical {target} without high-dose rebound "
-            "or insoluble well-origin aggregation."
-        )
+        baseline_exp = f"Monotonic dose-dependent depletion of {target} without high-dose rebound or insoluble well aggregation."
     elif mech == "enzyme_or_kinase_inhibitor":
-        baseline_exp = f"Monotonic reduction of target catalytic PTM output without inducing covalent {target} dimers or shifts."
+        baseline_exp = f"Monotonic reduction of catalytic PTM output without target hyper-accumulation, band loss, or dimerization."
     elif mech == "genetic_knockdown_or_knockout":
-        baseline_exp = f"Clean loss of canonical {target} band without new upshifted or truncated neo-species."
+        baseline_exp = f"Clean loss of canonical {target} without unexpected gain-of-function neo-peaks or fragments."
     else:
-        baseline_exp = (
-            f"Single canonical {target} species at expected MW with monotonic abundance scaling and no unexpected "
-            "covalent dimers, monomer mobility shifts, Hook reversals, or insoluble aggregates."
-        )
+        baseline_exp = f"Canonical {target} behavior with fixed band centroid, monotonic scaling, and no unexpected conjugates or outliers."
 
     bio_anomalies = [f for f in prior_findings if f.verdict == "unexpected_biology"]
     art_anomalies = [f for f in prior_findings if f.verdict == "technical_artifact"]
@@ -584,35 +779,34 @@ def _evaluate_expectation_vs_observation(
 
     if violated:
         top_titles = "; ".join(f.title for f in bio_anomalies[:3])
-        observed = f"Detected {len(bio_anomalies)} unexpected biological pattern(s): {top_titles}."
+        observed = f"Detected {len(bio_anomalies)} serendipitous biological signal(s): {top_titles}."
         headline = (
-            f"Textbook expectation violated — {experiment.perturbation_name} produces non-canonical "
-            f"{bio_anomalies[0].pattern_subtype.replace('_', ' ')} behavior."
+            f"Expectation diverged — {experiment.perturbation_name} triggers unexpected "
+            f"{bio_anomalies[0].pattern_subtype.replace('_', ' ')}."
         )
         extra_findings.append(
             UnusualPatternFinding(
                 pattern_id="expectation_vs_observation_divergence",
                 taxonomy_class="expectation_violation_surprise",
                 pattern_subtype="mechanism_expectation_divergence",
-                title=f"Expectation Violation: Observed {target} Gel Topology Diverges from Baseline Model",
+                title=f"Serendipity Trigger: Observed {target} Pattern Violates Textbook Baseline Model",
                 verdict="unexpected_biology",
-                surprise_score=round(min(0.96, max(f.surprise_score for f in bio_anomalies)), 3),
-                affected_blots=[a.title for a in analyses],
+                surprise_score=round(min(0.97, max(f.surprise_score for f in bio_anomalies)), 3),
+                affected_blots=[a.title for a in analyses] or ["Multi-Assay Dataset"],
                 affected_lanes=[],
                 quantitative_evidence={
-                    "n_biological_anomalies": len(bio_anomalies),
-                    "n_technical_artifacts_quarantined": len(art_anomalies),
+                    "n_serendipity_signals": len(bio_anomalies),
+                    "n_artifacts_quarantined": len(art_anomalies),
                 },
                 mechanistic_or_technical_interpretation=(
-                    f"Expected: '{baseline_exp}' — Instead observed: {top_titles}. "
-                    "This divergence directly motivates revising the mechanistic working model."
+                    f"Expected: '{baseline_exp}' — Observed instead: {top_titles}."
                 ),
-                recommended_verification="Prioritize the #1 ranked mechanistic validation experiment in the Hypothesis tab.",
+                recommended_verification="Follow matched historical precedents and Hypothesis #1 decisive assay.",
             )
         )
     else:
-        observed = "No unexpected biological topology or kinetic paradox detected beyond baseline expectation."
-        headline = "Observed gel behavior aligns with baseline expectation (check any flagged technical artifacts)."
+        observed = "Observed behavior aligns with baseline textbook model."
+        headline = "No unexpected biological divergence beyond baseline expectation."
 
     return (
         ExpectationCheckResult(
@@ -625,14 +819,13 @@ def _evaluate_expectation_vs_observation(
     )
 
 
-# ---------------- Class 5: Technical Artifact Discrimination (2D Morphology) ----------------
+# ---------------- Class 5: Technical Artifact Forensics (2D Morphology) ----------------
 def _scan_technical_artifact_anomalies(
     blot: BlotInput,
     analysis: SingleBlotAnalysis,
 ) -> list[UnusualPatternFinding]:
     out: list[UnusualPatternFinding] = []
 
-    # 5A. 2D ECL Burnout / Hollow-Center Ghost Band (horizontally symmetric core exhaustion, distinct from asymmetric bubble puncture)
     hollow_hits: list[str] = []
     min_hollow = 1.0
     for ln in analysis.lanes:
@@ -646,25 +839,19 @@ def _scan_technical_artifact_anomalies(
                 pattern_id=f"{blot.blot_id}_ecl_burnout",
                 taxonomy_class="technical_artifact_anomaly",
                 pattern_subtype="ecl_burnout_hollow_band_artifact",
-                title=f"ECL Substrate-Depletion Burnout ('Hollow / Ghost Band') Detected ({blot.title})",
+                title=f"ECL Substrate-Depletion Burnout ('Hollow / Ghost Band') Quarantined ({blot.title})",
                 verdict="technical_artifact",
                 surprise_score=0.84,
                 affected_blots=[blot.title],
                 affected_lanes=hollow_hits,
                 quantitative_evidence={"min_core_to_rim_ratio": round(min_hollow, 3)},
                 mechanistic_or_technical_interpretation=(
-                    "2D band interior shows a localized intensity drop surrounded by dark rims — NOT a true biological doublet! "
-                    "Excess HRP activity locally exhausts ECL luminol/peroxide in the band center ('burnout'), which both "
-                    "underestimates abundance and mimics band splitting."
+                    "2D band core shows symmetric luminol exhaustion surrounded by dark rims — NOT a PTM doublet."
                 ),
-                recommended_verification=(
-                    "Do NOT interpret hollow band splitting as a PTM doublet: dilute primary/HRP-secondary antibody 5–10×, "
-                    "reduce protein load, or switch to fluorescence secondary detection (IRDye)."
-                ),
+                recommended_verification="Dilute HRP-secondary antibody 5–10× or switch to fluorescence detection.",
             )
         )
 
-    # 5B. 2D Transfer Air-Bubble Circular Void (horizontally asymmetric sharp punch-out hole)
     bubble_hits: list[str] = []
     max_void = 0.0
     for ln in analysis.lanes:
@@ -678,21 +865,19 @@ def _scan_technical_artifact_anomalies(
                 pattern_id=f"{blot.blot_id}_transfer_bubble",
                 taxonomy_class="technical_artifact_anomaly",
                 pattern_subtype="transfer_air_bubble_void_artifact",
-                title=f"Localized Transfer Air-Bubble Void Inside Band ({blot.title})",
+                title=f"Localized Transfer Air-Bubble Void Quarantined ({blot.title})",
                 verdict="technical_artifact",
                 surprise_score=0.80,
                 affected_blots=[blot.title],
                 affected_lanes=bubble_hits,
                 quantitative_evidence={"max_void_puncture_fraction": round(max_void, 3)},
                 mechanistic_or_technical_interpretation=(
-                    "Sharp near-background hole punctured inside an otherwise strong band contour indicates a trapped air bubble "
-                    "between gel and membrane during electrotransfer. Densitometry in that lane is artificially depressed."
+                    "Asymmetric circular punch-out inside an intact band contour indicates a trapped transfer air bubble."
                 ),
-                recommended_verification="Inspect Ponceau S / Stain-Free transfer image to confirm circular transfer void and exclude affected lane from fold-change stats.",
+                recommended_verification="Check Ponceau S stain and exclude punctured lane from densitometry.",
             )
         )
 
-    # 5C. Gel Smiling / Parabolic Edge-Lane Curvature Distortion
     if len(analysis.lanes) >= 4:
         canon_pts = [
             (ln.lane_index, ln.canonical_band_y_norm)
@@ -701,7 +886,6 @@ def _scan_technical_artifact_anomalies(
         ]
         if len(canon_pts) >= 4:
             xs = np.array([p[0] for p in canon_pts], dtype=np.float64)
-            # Normalize x to [-1, +1] so quadratic coefficient `a` directly equals edge-vs-center y_norm sag!
             x_mid = 0.5 * (xs.min() + xs.max())
             x_half = max(1.0, 0.5 * (xs.max() - xs.min()))
             xn = (xs - x_mid) / x_half
@@ -715,7 +899,7 @@ def _scan_technical_artifact_anomalies(
                         pattern_id=f"{blot.blot_id}_gel_smiling",
                         taxonomy_class="technical_artifact_anomaly",
                         pattern_subtype="lane_smiling_or_tilt_distortion",
-                        title=f"Thermal Gel 'Smiling' Curvature Across Outer vs. Center Lanes ({edge_sag_px:.1f} px sag)",
+                        title=f"Thermal Gel 'Smiling' Curvature Quarantined ({edge_sag_px:.1f} px outer-lane sag)",
                         verdict="technical_artifact",
                         surprise_score=0.75,
                         affected_blots=[blot.title],
@@ -725,11 +909,10 @@ def _scan_technical_artifact_anomalies(
                             "edge_vs_center_offset_px": round(float(edge_sag_px), 1),
                         },
                         mechanistic_or_technical_interpretation=(
-                            "Parabolic migration curvature across the gel width indicates uneven Joule heating ('gel smiling') "
-                            "or buffer depletion at gel edges. Apparent MW differences between outer and inner lanes must NOT be "
-                            "misinterpreted as biological PTM mobility shifts."
+                            "Parabolic migration sag across outer vs. inner lanes reflects Joule heating ('gel smiling'), "
+                            "not a biological mobility shift."
                         ),
-                        recommended_verification="Compare adjacent control/treated lane pairs locally rather than outer-vs-center lanes, and run at lower voltage with cold buffer.",
+                        recommended_verification="Compare adjacent control/treated lanes locally and reduce electrophoresis voltage.",
                     )
                 )
 

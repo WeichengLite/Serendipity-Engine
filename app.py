@@ -1,15 +1,21 @@
-"""Google-Cloud / Vertex-AI Styled Web Console for Serendipity Engine (`wb-shift-agent` v2.1).
+"""Google-Cloud / Vertex-AI Styled Web Console for Serendipity Engine v3.0 (`wb-shift-agent`).
 
-Designed for effortless visual scanning & instant keyword recognition:
-- Material 3 / Google Cloud Console palette (#F8F9FA canvas, #FFFFFF elevated cards, #DADCE0 hairlines, #1A73E8 accents)
-- Auto-extracted Keyword Chips, Metric Pills, and bolded scientific entities (kDa, fold-changes, mechanisms, assays)
-- 3 Built-In Live Serendipity Benchmarks + Custom Multi-Blot Upload
-- Multi-Provider Multimodal AI Backend: Google Gemini (Interactions API), OpenAI, Anthropic Claude + Offline Engine
+Capabilities:
+1. Deep Gel & Western Blot Forensics (#0–#42):
+   - Mathematical Centroid-vs-Thickening Symmetry Test (Li et al., Nature Chemical Biology BRD1732 paradigm)
+   - 24-Lane Stereoisomer SAR (BRD vs BRD-E/D) & Genetic Knockout (UBE2L3 E2-KO) Specificity Filters
+   - Reverse Lipidation Shifts (LC3-II), PROTAC Hook Curves, Poly-Ladders, Stacking Aggregates & 2D Artifact Forensics
+2. General Multi-Assay Serendipity Discovery (#37–#50):
+   - Untargeted LC-MS Metabolomics/Proteomics Outliers, Active 'Negative-Control' Ribozyme/RNAi Assays,
+     and Rare High-Effect Single-Cell Micro-Clusters (+ Custom CSV Upload!)
+3. 51-Case Historical Serendipity Memory Bank (#0–#50):
+   - Automated Precedent Matching + Interactive Searchable 51-Landmark Atlas
 """
 
 from __future__ import annotations
 
 import html
+import io
 import re
 import tempfile
 from pathlib import Path
@@ -20,10 +26,13 @@ import streamlit as st
 
 from wb_shift_agent.cli import format_markdown_report
 from wb_shift_agent.pipeline import run_wb_agent_pipeline
+from wb_shift_agent.precedents import HISTORICAL_SERENDIPITY_BANK, search_precedents
 from wb_shift_agent.presets import (
     DEMO_PRESET_CATALOG,
+    MULTI_ASSAY_PRESET_CATALOG,
     get_project_root,
     load_demo_preset_by_id,
+    load_multi_assay_preset_by_id,
 )
 from wb_shift_agent.reasoning import (
     PROVIDER_MODEL_CHOICES,
@@ -35,11 +44,13 @@ from wb_shift_agent.schemas import (
     ExperimentContext,
     LadderMarker,
     LaneSpec,
+    MultiAssayDataset,
+    MultiAssayRecord,
     TechnicalProtocol,
 )
 
 st.set_page_config(
-    page_title="Serendipity Engine | Biological Anomaly & Discovery Console",
+    page_title="Serendipity Engine v3.0 | General Life-Science Discovery Console",
     page_icon="✨",
     layout="wide",
 )
@@ -55,22 +66,20 @@ st.markdown(
         color: #202124;
     }
     .block-container {
-        padding-top: 1.1rem;
+        padding-top: 1.05rem;
         padding-bottom: 2.8rem;
-        max-width: 1360px;
+        max-width: 1380px;
     }
-    /* Sidebar refinement */
     section[data-testid="stSidebar"] {
         background-color: #FFFFFF;
         border-right: 1px solid #DADCE0;
     }
-    /* GCP Top Console Banner */
     .gcp-hero {
         background: #FFFFFF;
         border: 1px solid #DADCE0;
         border-radius: 12px;
-        padding: 1.15rem 1.45rem 1.1rem 1.45rem;
-        margin-bottom: 1.05rem;
+        padding: 1.12rem 1.45rem 1.05rem 1.45rem;
+        margin-bottom: 1.0rem;
         box-shadow: 0 1px 3px rgba(60, 64, 67, 0.08);
         position: relative;
         overflow: hidden;
@@ -83,12 +92,12 @@ st.markdown(
         background: linear-gradient(90deg, #4285F4 0%, #4285F4 35%, #EA4335 35%, #EA4335 58%, #FBBC05 58%, #FBBC05 78%, #34A853 78%, #34A853 100%);
     }
     .gcp-breadcrumb {
-        font-size: 0.72rem;
+        font-size: 0.71rem;
         font-weight: 600;
         letter-spacing: 0.08em;
         text-transform: uppercase;
         color: #5F6368;
-        margin-bottom: 0.28rem;
+        margin-bottom: 0.26rem;
     }
     .gcp-title-row {
         display: flex;
@@ -98,25 +107,24 @@ st.markdown(
         gap: 0.6rem;
     }
     .gcp-title {
-        font-size: 1.52rem;
+        font-size: 1.50rem;
         font-weight: 700;
         color: #202124;
         margin: 0;
         letter-spacing: -0.015em;
     }
     .gcp-subtitle {
-        font-size: 0.91rem;
+        font-size: 0.90rem;
         color: #5F6368;
-        margin-top: 0.25rem;
+        margin-top: 0.22rem;
         margin-bottom: 0;
     }
-    /* Pills & Keyword Chips */
     .gcp-pill {
         display: inline-flex;
         align-items: center;
-        padding: 0.22rem 0.68rem;
+        padding: 0.20rem 0.65rem;
         border-radius: 999px;
-        font-size: 0.74rem;
+        font-size: 0.73rem;
         font-weight: 600;
         letter-spacing: 0.02em;
     }
@@ -131,7 +139,7 @@ st.markdown(
         background: #E8F0FE;
         color: #174EA6;
         font-weight: 600;
-        padding: 0.06rem 0.36rem;
+        padding: 0.05rem 0.34rem;
         border-radius: 5px;
         font-size: 0.92em;
     }
@@ -140,7 +148,7 @@ st.markdown(
         background: #F1F3F4;
         color: #202124;
         font-weight: 600;
-        padding: 0.05rem 0.34rem;
+        padding: 0.04rem 0.32rem;
         border-radius: 5px;
         font-size: 0.88em;
         border: 1px solid #E0E2E5;
@@ -149,104 +157,92 @@ st.markdown(
         background: #FCE8E6;
         color: #B31412;
         font-weight: 600;
-        padding: 0.06rem 0.36rem;
+        padding: 0.05rem 0.34rem;
         border-radius: 5px;
         font-size: 0.92em;
     }
-
-    /* 4 GCP KPI Scorecards */
     .gcp-kpi {
         background: #FFFFFF;
         border: 1px solid #DADCE0;
         border-radius: 10px;
-        padding: 0.92rem 1.08rem;
+        padding: 0.88rem 1.05rem;
         box-shadow: 0 1px 2px rgba(60, 64, 67, 0.06);
         height: 100%;
     }
     .gcp-kpi-label {
-        font-size: 0.71rem;
+        font-size: 0.70rem;
         font-weight: 600;
         text-transform: uppercase;
         letter-spacing: 0.07em;
         color: #5F6368;
-        margin-bottom: 0.3rem;
+        margin-bottom: 0.28rem;
     }
     .gcp-kpi-val {
-        font-size: 1.65rem;
+        font-size: 1.62rem;
         font-weight: 700;
         color: #202124;
         line-height: 1.2;
-        margin-bottom: 0.38rem;
+        margin-bottom: 0.35rem;
     }
-
-    /* Scannable Summary & Cards */
     .gcp-card {
         background: #FFFFFF;
         border: 1px solid #DADCE0;
         border-radius: 10px;
-        padding: 1.05rem 1.25rem;
-        margin-bottom: 0.85rem;
+        padding: 1.0rem 1.2rem;
+        margin-bottom: 0.82rem;
         box-shadow: 0 1px 2px rgba(60, 64, 67, 0.05);
     }
-    .gcp-card-bio {
-        border-left: 4px solid #1A73E8;
-    }
-    .gcp-card-art {
-        border-left: 4px solid #D93025;
-        background: #FFFDFD;
-    }
-    .gcp-card-amb {
-        border-left: 4px solid #F9AB00;
-    }
-    .gcp-card-hypo {
-        border-top: 3px solid #1A73E8;
-    }
+    .gcp-card-bio  { border-left: 4px solid #1A73E8; }
+    .gcp-card-art  { border-left: 4px solid #D93025; background: #FFFDFD; }
+    .gcp-card-amb  { border-left: 4px solid #F9AB00; }
+    .gcp-card-prec { border-left: 4px solid #9334E6; }
+    .gcp-card-hypo { border-top: 3px solid #1A73E8; }
     .gcp-section-tag {
-        font-size: 0.70rem;
+        font-size: 0.69rem;
         font-weight: 700;
         letter-spacing: 0.07em;
         text-transform: uppercase;
         color: #5F6368;
-        margin-right: 0.45rem;
+        margin-right: 0.42rem;
     }
     .gcp-row-line {
-        font-size: 0.92rem;
-        line-height: 1.58;
+        font-size: 0.91rem;
+        line-height: 1.56;
         color: #3C4043;
-        margin: 0.38rem 0;
+        margin: 0.35rem 0;
     }
     .metric-chip {
         display: inline-block;
         font-family: 'Roboto Mono', monospace;
-        font-size: 0.76rem;
+        font-size: 0.75rem;
         background: #F8F9FA;
         color: #3C4043;
         border: 1px solid #DADCE0;
         border-radius: 6px;
-        padding: 0.16rem 0.5rem;
-        margin: 0.15rem 0.25rem 0.15rem 0;
+        padding: 0.15rem 0.48rem;
+        margin: 0.13rem 0.24rem 0.13rem 0;
     }
     .score-track {
         display: inline-block;
-        width: 72px;
+        width: 68px;
         height: 7px;
         background: #E8EAED;
         border-radius: 99px;
         overflow: hidden;
         vertical-align: middle;
-        margin-left: 0.35rem;
+        margin-left: 0.32rem;
     }
-    .score-fill-blue { height: 100%; background: #1A73E8; border-radius: 99px; }
-    .score-fill-red  { height: 100%; background: #D93025; border-radius: 99px; }
-
+    .score-fill-blue   { height: 100%; background: #1A73E8; border-radius: 99px; }
+    .score-fill-purple { height: 100%; background: #9334E6; border-radius: 99px; }
+    .score-fill-red    { height: 100%; background: #D93025; border-radius: 99px; }
     .exp-step {
         background: #F8F9FA;
         border: 1px solid #E8EAED;
         border-radius: 8px;
-        padding: 0.52rem 0.78rem;
-        margin-bottom: 0.42rem;
-        font-size: 0.88rem;
-        line-height: 1.48;
+        padding: 0.50rem 0.76rem;
+        margin-bottom: 0.40rem;
+        font-size: 0.87rem;
+        line-height: 1.46;
         color: #202124;
     }
     </style>
@@ -254,41 +250,45 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-
-# ---------------- Smart Keyword & Metric Highlighter ----------------
 _BIO_KEYWORDS = (
+    "Centroid-vs-Thickening",
+    "centroid",
+    "stereospecific",
     "Hook Effect",
-    "hook effect",
     "covalent",
     "dimerization",
     "dimer",
     "di-Ubiquitin",
     "Ubiquitin",
+    "UBE2L3",
+    "RNF19A",
+    "RNF19B",
     "monomer",
     "adduct",
     "mobility shift",
+    "lipidation",
+    "LC3-II",
     "stacking",
     "aggregate",
-    "insoluble",
-    "poly-ubiquitin",
     "poly-conjugate",
     "ladder",
     "cleavage",
     "proteolytic",
     "proteasome",
+    "molecular glue",
+    "neomorphic",
+    "R-2-Hydroxyglutarate",
+    "ribozyme",
+    "Ionocytes",
+    "CFTR",
     "DUB",
     "USP2core",
     "LC-MS",
     "Phos-tag",
     "NanoBRET",
     "PROTAC",
-    "ternary",
-    "biphasic",
-    "rebound",
     "GAPDH",
     "Beta-Actin",
-    "reducing",
-    "isopeptide",
 )
 
 _ARTIFACT_KEYWORDS = (
@@ -298,29 +298,24 @@ _ARTIFACT_KEYWORDS = (
     "ghost band",
     "air bubble",
     "air-bubble",
-    "transfer void",
     "gel smiling",
     "smiling",
+    "overloading",
     "artifact",
 )
 
 
 def _highlight_text(raw: str, extra_terms: Optional[list[str]] = None) -> str:
-    """Safely HTML-escape text and highlight measurements, biological mechanisms, and artifact keywords."""
     if not raw:
         return ""
-    # Strip markdown bold asterisks first so we render clean chips instead of raw **
     cleaned = raw.replace("**", "").replace("`", "")
     escaped = html.escape(cleaned)
 
-    # 1. Highlight quantitative values (~17.5 kDa, +0.29 kDa, -23.3 px, 1.62x, 0.5 µM, 95°C)
     escaped = re.sub(
         r"([~+\-±]?\d+(?:\.\d+)?\s*(?:kDa|Da|px|µM|nM|mM|×|x|%|°C|h\b))",
         r'<span class="kw-num">\1</span>',
         escaped,
     )
-
-    # 2. Highlight artifact warning keywords
     for term in _ARTIFACT_KEYWORDS:
         escaped = re.sub(
             rf"(?<![>\w])({re.escape(html.escape(term))})(?![<\w])",
@@ -329,9 +324,7 @@ def _highlight_text(raw: str, extra_terms: Optional[list[str]] = None) -> str:
             flags=re.IGNORECASE,
         )
 
-    # 3. Highlight biological & assay keywords
     terms = list(_BIO_KEYWORDS) + [t for t in (extra_terms or []) if t and len(t) >= 3]
-    # Sort longest first to avoid nested partial replacements
     seen_lower: set[str] = set()
     unique_terms: list[str] = []
     for t in sorted(terms, key=len, reverse=True):
@@ -355,16 +348,14 @@ def _humanize_key(k: str) -> str:
 
 # ---------------- Sidebar: Google Cloud Navigation Drawer ----------------
 with st.sidebar:
-    st.markdown(
-        '<div class="gcp-breadcrumb" style="margin-top:0.2rem;">SERENDIPITY CONSOLE</div>',
-        unsafe_allow_html=True,
-    )
-    st.subheader("Workspace & Input")
+    st.markdown('<div class="gcp-breadcrumb" style="margin-top:0.15rem;">SERENDIPITY CONSOLE v3.0</div>', unsafe_allow_html=True)
     workflow_mode = st.radio(
-        "Dataset Source",
+        "Discovery Modality",
         options=[
-            "✨ Serendipity Benchmarks (3 Cases)",
-            "📤 Upload Custom Western Blots",
+            "✨ 1. Gel & Blot Benchmarks (4 Cases)",
+            "🌐 2. Multi-Assay Benchmarks (LC-MS / RNA / scRNA)",
+            "📤 3. Upload Custom Western Blots",
+            "📊 4. Upload Custom Multi-Assay CSV",
         ],
         index=0,
     )
@@ -373,8 +364,13 @@ with st.sidebar:
     if workflow_mode.startswith("✨"):
         preset_labels = list(DEMO_PRESET_CATALOG.values())
         preset_keys = list(DEMO_PRESET_CATALOG.keys())
-        chosen_lbl = st.selectbox("Select Benchmark Case", preset_labels, index=0)
+        chosen_lbl = st.selectbox("Select Gel/Blot Benchmark", preset_labels, index=0)
         selected_preset_id = preset_keys[preset_labels.index(chosen_lbl)]
+    elif workflow_mode.startswith("🌐"):
+        ma_labels = list(MULTI_ASSAY_PRESET_CATALOG.values())
+        ma_keys = list(MULTI_ASSAY_PRESET_CATALOG.keys())
+        chosen_ma = st.selectbox("Select Multi-Assay Benchmark", ma_labels, index=0)
+        selected_preset_id = ma_keys[ma_labels.index(chosen_ma)]
 
     st.divider()
     st.markdown('<div class="gcp-breadcrumb">VERTEX / MULTIMODAL AI</div>', unsafe_allow_html=True)
@@ -403,7 +399,7 @@ with st.sidebar:
         if api_key_input.strip() or env_key:
             st.success(f"Connected: `{provider}` • `{active_model}`")
         else:
-            st.caption("ℹ️ No API key entered — running **instant local CV + Serendipity Synthesizer**.")
+            st.caption("ℹ️ Running **instant local CV + 51-Precedent Serendipity Engine**.")
 
     enable_bio_lookup = st.checkbox("Enrich with live UniProtKB & PubMed", value=False)
 
@@ -412,14 +408,14 @@ with st.sidebar:
 st.markdown(
     f"""
     <div class="gcp-hero">
-        <div class="gcp-breadcrumb">WET-LAB DISCOVERY CLOUD &nbsp;/&nbsp; WESTERN BLOT FORENSICS &nbsp;/&nbsp; SERENDIPITY ENGINE v2.1</div>
+        <div class="gcp-breadcrumb">LIFE-SCIENCE DISCOVERY CLOUD &nbsp;/&nbsp; GEL &amp; MULTI-ASSAY FORENSICS &nbsp;/&nbsp; SERENDIPITY ENGINE v3.0</div>
         <div class="gcp-title-row">
             <div>
-                <h1 class="gcp-title">✨ Serendipity Engine</h1>
-                <p class="gcp-subtitle">Catch <b>unexpected biological anomalies</b>, quarantine <b>2D gel artifacts</b>, and turn <b>expectation violations</b> into testable hypotheses.</p>
+                <h1 class="gcp-title">✨ General Life-Science Serendipity Engine</h1>
+                <p class="gcp-subtitle">Prove <b>true centroid shifts vs. thickening</b>, quarantine <b>artifacts</b>, match against <b>51 landmark discoveries</b>, and generate <b>testable hypotheses</b>.</p>
             </div>
             <div>
-                <span class="gcp-pill pill-blue">5-Class CV Scanner</span>
+                <span class="gcp-pill pill-blue">51-Case Precedent Bank</span>
                 <span class="gcp-pill pill-purple">{html.escape(provider.upper())} &bull; {html.escape(active_model)}</span>
             </div>
         </div>
@@ -445,12 +441,7 @@ def _parse_optional_floats(csv_str: str) -> list[Optional[float]]:
     return vals
 
 
-def _parse_lanes_csv(
-    lanes_text: str,
-    doses_text: str = "",
-    times_text: str = "",
-    dose_unit: str = "µM",
-) -> list[LaneSpec]:
+def _parse_lanes_csv(lanes_text: str, doses_text: str = "", times_text: str = "", dose_unit: str = "µM") -> list[LaneSpec]:
     raw_items = [tok.strip() for tok in lanes_text.split(",") if tok.strip()]
     doses = _parse_optional_floats(doses_text)
     times = _parse_optional_floats(times_text)
@@ -463,14 +454,14 @@ def _parse_lanes_csv(
             d_val == 0.0
         )
         cond = "Control" if is_ctrl else item.split("-")[0].split("(")[0].strip()
-        rep = f"rep{(idx // 2) + 1}"
         specs.append(
             LaneSpec(
                 index=idx,
                 label=item,
                 condition=cond,
                 is_control=is_ctrl,
-                replicate_id=rep,
+                perturbation_role="vehicle_control" if is_ctrl else "active_perturbation",
+                replicate_id=f"rep{(idx // 2) + 1}",
                 dose_value=d_val,
                 dose_unit=dose_unit,
                 time_hours=t_val,
@@ -501,154 +492,165 @@ MECH_CLASSES = [
     "activator_or_stressor",
 ]
 
-# ---------------- Input Configuration ----------------
-if workflow_mode.startswith("✨"):
-    default_exp, default_blots = load_demo_preset_by_id(selected_preset_id)
+blots: list[BlotInput] = []
+multi_assay_ds: Optional[MultiAssayDataset] = None
+should_run = False
+
+# ---------------- Input Configuration Across All 4 Modes ----------------
+if workflow_mode.startswith("✨") or workflow_mode.startswith("🌐"):
+    if workflow_mode.startswith("✨"):
+        default_exp, blots = load_demo_preset_by_id(selected_preset_id)
+    else:
+        default_exp, multi_assay_ds = load_multi_assay_preset_by_id(selected_preset_id)
 
     c_cfg, c_btn = st.columns([3.4, 1.2])
     with c_cfg:
-        exp_open = False
-        with st.expander(f"📋 Experiment Context & Expected Baseline ({default_exp.perturbation_name} • {default_exp.cell_line})", expanded=exp_open):
+        with st.expander(f"📋 Experiment Context & Expected Baseline ({default_exp.perturbation_name} • {default_exp.cell_line})", expanded=False):
             c1, c2 = st.columns(2)
             with c1:
-                sci_q = st.text_area("Scientific Question", value=default_exp.scientific_question, height=75, key=f"sq_{selected_preset_id}")
-                cell_line = st.text_input("Cell Line", value=default_exp.cell_line, key=f"cl_{selected_preset_id}")
-                cell_bg = st.text_input("Genetic / Pathway State", value=default_exp.cell_line_background, key=f"cb_{selected_preset_id}")
+                sci_q = st.text_area("Scientific Question", value=default_exp.scientific_question, height=72, key=f"sq_{selected_preset_id}")
+                cell_line = st.text_input("Biological System", value=default_exp.cell_line, key=f"cl_{selected_preset_id}")
                 exp_out = st.text_input("Textbook Expectation", value=default_exp.expected_textbook_outcome, key=f"eo_{selected_preset_id}")
             with c2:
                 pert_name = st.text_input("Perturbation", value=default_exp.perturbation_name, key=f"pn_{selected_preset_id}")
                 mech_idx = MECH_CLASSES.index(default_exp.perturbation_mechanism_class) if default_exp.perturbation_mechanism_class in MECH_CLASSES else 0
                 mech_cls = st.selectbox("Mechanism Class", MECH_CLASSES, index=mech_idx, key=f"mc_{selected_preset_id}")
-                pert_det = st.text_input("Dose / Time / Prep", value=default_exp.perturbation_details, key=f"pd_{selected_preset_id}")
                 disease = st.text_input("Target Disease", value=default_exp.targeted_disease, key=f"ds_{selected_preset_id}")
 
             experiment = ExperimentContext(
                 scientific_question=sci_q,
                 cell_line=cell_line,
-                cell_line_background=cell_bg,
+                cell_line_background=default_exp.cell_line_background,
                 perturbation_name=pert_name,
                 perturbation_mechanism_class=mech_cls,
-                perturbation_details=pert_det,
+                perturbation_details=default_exp.perturbation_details,
                 expected_textbook_outcome=exp_out,
                 targeted_disease=disease,
                 additional_notes=default_exp.additional_notes,
             )
-            blots = default_blots
     with c_btn:
         run_clicked = st.button("✨ Discover Serendipity", type="primary", use_container_width=True)
 
-    should_run = (
-        run_clicked
-        or ("last_report" not in st.session_state)
-        or (st.session_state.get("last_preset_key") != f"demo_{selected_preset_id}")
-    )
+    run_key = f"preset_{selected_preset_id}"
+    should_run = run_clicked or ("last_report" not in st.session_state) or (st.session_state.get("last_preset_key") != run_key)
 
-else:
-    with st.container():
-        st.markdown("##### 1. Biological Context & Baseline Expectation")
-        c1, c2 = st.columns(2)
-        with c1:
-            sci_q = st.text_area(
-                "Scientific Question",
-                value="What unexpected protein patterns, kinetic paradoxes, or shifts emerge across these gels?",
-                height=72,
-            )
-            cell_line = st.text_input("Cell Line / Model", value="HEK293T")
-            cell_bg = st.text_input("Cell Line Genetics / Baseline State", value="Wild-type")
-            exp_out = st.text_input("Textbook Expectation", value="Monotonic response of single canonical band")
-        with c2:
-            pert_name = st.text_input("Perturbation Name", value="Compound-X")
-            mech_cls = st.selectbox("Perturbation Mechanism Class", MECH_CLASSES, index=0)
-            pert_det = st.text_input("Dose / Duration", value="0–10 µM, 6 h")
-            disease = st.text_input("Targeted Disease / Pathway", value="Oncology / Proteostasis")
+elif workflow_mode.startswith("📤"):
+    st.markdown("##### 1. Biological Context & Baseline Expectation")
+    c1, c2 = st.columns(2)
+    with c1:
+        sci_q = st.text_area("Scientific Question", value="What unexpected protein patterns, true centroid shifts, or paradoxes emerge?", height=70)
+        cell_line = st.text_input("Cell Line / Model", value="HEK293T")
+        exp_out = st.text_input("Textbook Expectation", value="Fixed band centroid with monotonic abundance scaling")
+    with c2:
+        pert_name = st.text_input("Perturbation Name", value="Compound-X")
+        mech_cls = st.selectbox("Perturbation Mechanism Class", MECH_CLASSES, index=0)
+        disease = st.text_input("Targeted Disease / Pathway", value="Oncology / Proteostasis")
 
     experiment = ExperimentContext(
         scientific_question=sci_q,
         cell_line=cell_line,
-        cell_line_background=cell_bg,
         perturbation_name=pert_name,
         perturbation_mechanism_class=mech_cls,
-        perturbation_details=pert_det,
         expected_textbook_outcome=exp_out,
         targeted_disease=disease,
     )
 
-    st.markdown("##### 2. Western Blot Images & Pre-WB Protocol")
     n_blots = int(st.number_input("Number of Western Blots", min_value=1, max_value=4, value=2))
-    blots = []
     tmp_dir = Path(tempfile.gettempdir()) / "wb_shift_agent_uploads"
     tmp_dir.mkdir(parents=True, exist_ok=True)
-
     cols = st.columns(min(2, n_blots))
     all_uploaded = True
     for idx in range(n_blots):
         with cols[idx % len(cols)]:
             st.markdown(f"**Blot #{idx + 1}**")
-            up_file = st.file_uploader(f"Target Blot Image #{idx + 1}", type=["png", "jpg", "jpeg", "tif", "tiff"], key=f"up_{idx}")
+            up_file = st.file_uploader(f"Blot Image #{idx + 1}", type=["png", "jpg", "jpeg", "tif", "tiff"], key=f"up_{idx}")
             lc_file = st.file_uploader(f"Optional Loading Control #{idx + 1}", type=["png", "jpg", "jpeg", "tif", "tiff"], key=f"lc_{idx}")
             b_title = st.text_input("Panel Title", value=f"Blot {idx + 1}", key=f"title_{idx}")
             t_prot = st.text_input("Target Protein", value="Ubiquitin", key=f"prot_{idx}")
-            t_role = st.selectbox("Target Role", ["primary_target", "modified_form_or_ptm", "pathway_partner"], index=0, key=f"role_{idx}")
             canon_mw = st.number_input("Canonical MW (kDa)", min_value=1.0, max_value=1000.0, value=8.6, key=f"mw_{idx}")
-            gel_t = st.text_input("Gel % & Buffer", value="4-12% Bis-Tris" if idx == 0 else "12% Bis-Tris", key=f"gel_{idx}")
-            red_b = st.text_input("Reducing & Boiling", value="Reducing (50 mM DTT) + 95°C 5 min", key=f"red_{idx}")
+            gel_t = st.text_input("Gel % & Buffer", value="12% Bis-Tris", key=f"gel_{idx}")
             lanes_str = st.text_input("Lanes (comma-separated)", value="Ctrl, Compound-X", key=f"lanes_{idx}")
             doses_str = st.text_input("Optional Doses (`0, 0.1, 1, 10`)", value="", key=f"doses_{idx}")
-            times_str = st.text_input("Optional Hours (`0, 1, 4, 24`)", value="", key=f"times_{idx}")
             ladder_str = st.text_input("Ladder (`kDa:y_norm`)", value="25:0.05, 15:0.42, 10:0.76", key=f"lad_{idx}")
-            c_inh1, c_inh2, c_inh3 = st.columns(3)
-            p_inh = c_inh1.checkbox("Protease Inh.", value=True, key=f"pi_{idx}")
-            ph_inh = c_inh2.checkbox("Phosphatase Inh.", value=True, key=f"phi_{idx}")
-            dub_inh = c_inh3.checkbox("DUB/NEM Inh.", value=False, key=f"dub_{idx}")
-
             if up_file is None:
                 all_uploaded = False
             else:
                 img_dest = tmp_dir / f"custom_blot_{idx}_{up_file.name}"
                 img_dest.write_bytes(up_file.getvalue())
                 lc_dest_str = None
-                lc_name_str = None
                 if lc_file is not None:
                     lc_dest = tmp_dir / f"custom_lc_{idx}_{lc_file.name}"
                     lc_dest.write_bytes(lc_file.getvalue())
                     lc_dest_str = str(lc_dest)
-                    lc_name_str = "Housekeeping Control"
-
                 blots.append(
                     BlotInput(
                         blot_id=f"custom_blot_{idx + 1}",
                         title=b_title,
                         image_path=str(img_dest),
-                        loading_control_name=lc_name_str,
+                        loading_control_name="Loading Control" if lc_dest_str else None,
                         loading_control_image_path=lc_dest_str,
                         target_protein=t_prot,
-                        target_role=t_role,
                         expected_canonical_kda=float(canon_mw),
-                        lanes=_parse_lanes_csv(lanes_str, doses_str, times_str),
+                        lanes=_parse_lanes_csv(lanes_str, doses_str),
                         ladder_markers=_parse_ladder_text(ladder_str),
-                        protocol=TechnicalProtocol(
-                            gel_type=gel_t,
-                            reducing_and_boiling=red_b,
-                            protease_inhibitors=p_inh,
-                            phosphatase_inhibitors=ph_inh,
-                            dub_or_cysteine_alkylator=dub_inh,
-                            primary_antibody=f"Anti-{t_prot}",
-                        ),
+                        protocol=TechnicalProtocol(gel_type=gel_t, primary_antibody=f"Anti-{t_prot}"),
                     )
                 )
+    run_key = "custom_blot"
+    should_run = st.button("✨ Run Serendipity Discovery", type="primary", disabled=not all_uploaded, use_container_width=True) and all_uploaded
 
-    run_custom = st.button("✨ Run Serendipity Discovery on Uploaded Blots", type="primary", disabled=not all_uploaded, use_container_width=True)
-    if not all_uploaded:
-        st.info("Upload image file(s) for each configured blot above to run discovery.")
-    should_run = run_custom and all_uploaded
+else:
+    st.markdown("##### Upload or Edit Multi-Assay CSV (`feature_or_sample_id, value, fold_change, group_or_role, cell_fraction, pathway_signal_share, x_numeric`)")
+    c1, c2 = st.columns(2)
+    with c1:
+        ma_mod = st.selectbox(
+            "Assay Modality",
+            [
+                "lcms_metabolomics_or_proteomics",
+                "negative_control_or_ribozyme_rnai_assay",
+                "single_cell_subpopulation_atlas",
+                "dose_or_time_signaling_curve",
+            ],
+        )
+        pert_name = st.text_input("Perturbation / Genotype", value="Custom Perturbation")
+    with c2:
+        ds_title = st.text_input("Dataset Title", value="Custom Multi-Assay Screen")
+        cell_line = st.text_input("Biological System", value="Primary Cells / Cancer Line")
+
+    sample_csv = "feature_or_sample_id,value,fold_change,group_or_role\nCitrate,1.0,1.0,perturbed\nMystery_Adduct_Peak,94.5,94.5,perturbed\nSuccinate,0.96,0.96,perturbed"
+    csv_file = st.file_uploader("Optional CSV File", type=["csv"])
+    csv_text = csv_file.getvalue().decode("utf-8") if csv_file is not None else st.text_area("CSV Data", value=sample_csv, height=130)
+    df_ma = pd.read_csv(io.StringIO(csv_text))
+    recs = []
+    for _, row in df_ma.iterrows():
+        recs.append(
+            MultiAssayRecord(
+                feature_or_sample_id=str(row.get("feature_or_sample_id", "Item")),
+                value=float(row.get("value", 1.0)),
+                fold_change=float(row["fold_change"]) if "fold_change" in row and pd.notna(row["fold_change"]) else None,
+                group_or_role=str(row.get("group_or_role", "perturbed")),
+                cell_fraction=float(row["cell_fraction"]) if "cell_fraction" in row and pd.notna(row["cell_fraction"]) else None,
+                pathway_signal_share=float(row["pathway_signal_share"]) if "pathway_signal_share" in row and pd.notna(row["pathway_signal_share"]) else None,
+                x_numeric=float(row["x_numeric"]) if "x_numeric" in row and pd.notna(row["x_numeric"]) else None,
+            )
+        )
+    experiment = ExperimentContext(
+        scientific_question=f"What serendipitous outliers appear in {ds_title}?",
+        cell_line=cell_line,
+        perturbation_name=pert_name,
+    )
+    multi_assay_ds = MultiAssayDataset(dataset_id="custom_ma", title=ds_title, assay_modality=ma_mod, records=recs)
+    run_key = "custom_ma"
+    should_run = st.button("✨ Discover Multi-Assay Serendipity", type="primary", use_container_width=True)
 
 
-# ---------------- Execute Pipeline ----------------
-if should_run and blots:
-    with st.spinner("Scanning 5 anomaly classes, 2D pixel forensics, and synthesizing serendipity hypotheses..."):
+# ---------------- Execute v3.0 Pipeline ----------------
+if should_run and (blots or multi_assay_ds is not None):
+    with st.spinner("Running v3.0 Centroid-vs-Thickening forensics, 51-Precedent matching, and hypothesis synthesis..."):
         report, figs = run_wb_agent_pipeline(
             experiment=experiment,
             blots=blots,
+            multi_assay_dataset=multi_assay_ds,
             provider=provider,
             model=active_model,
             api_key=api_key_input or None,
@@ -657,10 +659,10 @@ if should_run and blots:
         )
         st.session_state["last_report"] = report
         st.session_state["last_figs"] = figs
-        st.session_state["last_preset_key"] = f"demo_{selected_preset_id}" if workflow_mode.startswith("✨") else "custom"
+        st.session_state["last_preset_key"] = run_key
 
 
-# ---------------- Render Google-Cloud Styled Results ----------------
+# ---------------- Render Google-Cloud Styled v3.0 Console ----------------
 if "last_report" in st.session_state:
     report = st.session_state["last_report"]
     figs = st.session_state["last_figs"]
@@ -675,13 +677,11 @@ if "last_report" in st.session_state:
     # 1. Four Google Cloud Metric Scorecards
     k1, k2, k3, k4 = st.columns(4)
     s_score = ev.overall_biological_surprise_score
-    s_pill = "pill-blue" if s_score >= 0.7 else "pill-gray"
-    s_lbl = "HIGH SERENDIPITY" if s_score >= 0.7 else ("MODERATE SIGNAL" if s_score >= 0.35 else "BASELINE")
     k1.markdown(
         f"""<div class="gcp-kpi">
         <div class="gcp-kpi-label">Serendipity Index</div>
         <div class="gcp-kpi-val">{s_score:.2f} <span style="font-size:0.95rem;color:#5F6368;font-weight:500;">/ 1.00</span></div>
-        <span class="gcp-pill {s_pill}">{s_lbl}</span>
+        <span class="gcp-pill {'pill-blue' if s_score >= 0.7 else 'pill-gray'}">{'HIGH SERENDIPITY' if s_score >= 0.7 else 'MODERATE'}</span>
         </div>""",
         unsafe_allow_html=True,
     )
@@ -689,35 +689,30 @@ if "last_report" in st.session_state:
         f"""<div class="gcp-kpi">
         <div class="gcp-kpi-label">Biological Discoveries</div>
         <div class="gcp-kpi-val">{len(bio_anoms)}</div>
-        <span class="gcp-pill pill-purple">UNEXPECTED SIGNALS</span>
+        <span class="gcp-pill pill-purple">{len(ev.matched_precedents)} HISTORICAL MATCHES</span>
         </div>""",
         unsafe_allow_html=True,
     )
-    art_pill = "pill-green" if len(art_anoms) == 0 else "pill-red"
-    art_txt = "CLEAN GELS" if len(art_anoms) == 0 else "ARTIFACTS ISOLATED"
     k3.markdown(
         f"""<div class="gcp-kpi">
         <div class="gcp-kpi-label">Quarantined Noise</div>
         <div class="gcp-kpi-val">{len(art_anoms)}</div>
-        <span class="gcp-pill {art_pill}">{art_txt}</span>
+        <span class="gcp-pill {'pill-green' if len(art_anoms) == 0 else 'pill-red'}">{'CLEAN SIGNAL' if len(art_anoms) == 0 else 'ARTIFACTS ISOLATED'}</span>
         </div>""",
         unsafe_allow_html=True,
     )
-    exp_pill = "pill-amber" if exp_viol else "pill-green"
-    exp_val = "⚡ Diverged" if exp_viol else "✓ Aligned"
-    exp_sub = "NEW MECHANISM CLUE" if exp_viol else "FITS TEXTBOOK"
     k4.markdown(
         f"""<div class="gcp-kpi">
         <div class="gcp-kpi-label">Textbook Model Check</div>
-        <div class="gcp-kpi-val">{exp_val}</div>
-        <span class="gcp-pill {exp_pill}">{exp_sub}</span>
+        <div class="gcp-kpi-val">{'⚡ Diverged' if exp_viol else '✓ Aligned'}</div>
+        <span class="gcp-pill {'pill-amber' if exp_viol else 'pill-green'}">{'NEW MECHANISM CLUE' if exp_viol else 'FITS TEXTBOOK'}</span>
         </div>""",
         unsafe_allow_html=True,
     )
 
-    st.markdown("<div style='height:0.75rem;'></div>", unsafe_allow_html=True)
+    st.markdown("<div style='height:0.70rem;'></div>", unsafe_allow_html=True)
 
-    # 2. Instant Keyword Chips + Highlighted Key Takeaway Banner
+    # 2. Catchwords + TL;DR Banner
     subtype_chips = []
     for p in ev.unusual_patterns[:6]:
         short_lbl = p.pattern_subtype.replace("_", " ").title()
@@ -725,33 +720,27 @@ if "last_report" in st.session_state:
         icon_p = "✦" if p.verdict == "unexpected_biology" else ("⚠" if p.verdict == "technical_artifact" else "?")
         subtype_chips.append(f'<span class="gcp-pill {cls_p}" style="margin-right:0.35rem;margin-bottom:0.3rem;">{icon_p} {html.escape(short_lbl)}</span>')
 
-    chips_row_html = "".join(subtype_chips)
-    exec_highlighted = _highlight_text(report.executive_summary, dyn_terms)
-
     st.markdown(
-        f"""<div class="gcp-card" style="background:#FFFFFF;">
-        <div style="margin-bottom:0.5rem;">
-            <span class="gcp-section-tag">KEY CATCHWORDS</span> {chips_row_html}
-        </div>
-        <div class="gcp-row-line" style="font-size:0.96rem;">
-            <span class="gcp-section-tag">TL;DR</span> {exec_highlighted}
-        </div>
+        f"""<div class="gcp-card">
+        <div style="margin-bottom:0.45rem;"><span class="gcp-section-tag">KEY CATCHWORDS</span> {"".join(subtype_chips)}</div>
+        <div class="gcp-row-line" style="font-size:0.95rem;"><span class="gcp-section-tag">TL;DR</span> {_highlight_text(report.executive_summary, dyn_terms)}</div>
         </div>""",
         unsafe_allow_html=True,
     )
 
-    # 3. Clean Scannable Workspace Tabs (Serendipity Signals & Hypotheses First!)
-    tab_anom, tab_hypo, tab_cv, tab_qc, tab_export = st.tabs(
+    # 3. Six Google-Cloud Tabs
+    tab_anom, tab_hypo, tab_prec, tab_cv, tab_qc, tab_export = st.tabs(
         [
             f"✨ 1. Serendipity Signals ({len(ev.unusual_patterns)})",
             f"💡 2. Hypotheses & Wet-Lab Tests ({len(report.hypotheses)})",
-            "🔬 3. Gel Vision & Kinetic Plots",
-            "🛡️ 4. Artifact Forensics & Protocol QC",
-            "📦 5. JSON & Report Export",
+            f"📚 3. Precedents & 51-Case Atlas ({len(ev.matched_precedents)} Matched)",
+            "🔬 4. Vision, Centroids & Plots",
+            "🛡️ 5. Artifact Forensics & QC",
+            "📦 6. JSON & Report Export",
         ]
     )
 
-    # ---- TAB 1: Serendipity Signals & Anomaly Triage ----
+    # ---- TAB 1: Serendipity Signals ----
     with tab_anom:
         if ev.expectation_check is not None:
             ec = ev.expectation_check
@@ -765,7 +754,7 @@ if "last_report" in st.session_state:
             )
             c_ex2.markdown(
                 f"""<div class="gcp-card" style="border-left:4px solid {'#F9AB00' if ec.expectation_violated else '#1E8E3E'};height:100%;">
-                <div class="gcp-section-tag">⚡ OBSERVED GEL REALITY</div>
+                <div class="gcp-section-tag">⚡ OBSERVED EXPERIMENTAL REALITY</div>
                 <div class="gcp-row-line">{_highlight_text(ec.surprise_headline, dyn_terms)}</div>
                 </div>""",
                 unsafe_allow_html=True,
@@ -784,8 +773,8 @@ if "last_report" in st.session_state:
                 f'<span class="metric-chip"><b>{html.escape(_humanize_key(str(mk)))}:</b> {html.escape(str(mv))}</span>'
                 for mk, mv in p.quantitative_evidence.items()
             )
-            lanes_txt = html.escape(", ".join(p.affected_lanes) if p.affected_lanes else "Cross-lane")
-            blots_txt = html.escape(", ".join(p.affected_blots) if p.affected_blots else "All blots")
+            lanes_txt = html.escape(", ".join(p.affected_lanes[:8]) + ("…" if len(p.affected_lanes) > 8 else "") if p.affected_lanes else "Cross-sample")
+            blots_txt = html.escape(", ".join(p.affected_blots) if p.affected_blots else "Dataset")
 
             st.markdown(
                 f"""<div class="gcp-card {card_mod}">
@@ -799,10 +788,10 @@ if "last_report" in st.session_state:
                         <span class="score-track"><span class="{bar_cls}" style="width:{pct}%;display:block;"></span></span>
                     </div>
                 </div>
-                <h4 style="margin:0.55rem 0 0.35rem 0;font-size:1.05rem;color:#202124;">{html.escape(p.title)}</h4>
-                <div style="margin-bottom:0.45rem;">
-                    <span class="metric-chip"><b>Gel:</b> {blots_txt}</span>
-                    <span class="metric-chip"><b>Lanes:</b> {lanes_txt}</span>
+                <h4 style="margin:0.52rem 0 0.35rem 0;font-size:1.04rem;color:#202124;">{html.escape(p.title)}</h4>
+                <div style="margin-bottom:0.42rem;">
+                    <span class="metric-chip"><b>Source:</b> {blots_txt}</span>
+                    <span class="metric-chip"><b>Samples/Lanes:</b> {lanes_txt}</span>
                     {q_chips}
                 </div>
                 <div class="gcp-row-line"><span class="gcp-section-tag">WHY IT MATTERS</span> {_highlight_text(p.mechanistic_or_technical_interpretation, dyn_terms)}</div>
@@ -811,17 +800,22 @@ if "last_report" in st.session_state:
                 unsafe_allow_html=True,
             )
 
-    # ---- TAB 2: Ranked Hypotheses & Wet-Lab Action Plan ----
+    # ---- TAB 2: Hypotheses & Wet-Lab Tests ----
     with tab_hypo:
         for h in report.hypotheses:
             c_pill = "pill-green" if h.confidence == "High" else ("pill-amber" if h.confidence == "Medium" else "pill-blue")
+            prec_badge = (
+                f'<span class="gcp-pill pill-purple" style="margin-left:0.35rem;">📚 {html.escape(h.historical_precedent_anchor)}</span>'
+                if h.historical_precedent_anchor
+                else ""
+            )
             st.markdown(
                 f"""<div class="gcp-card gcp-card-hypo">
-                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;">
-                    <span class="gcp-pill pill-blue">HYPOTHESIS #{h.rank}</span>
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.35rem;">
+                    <div><span class="gcp-pill pill-blue">HYPOTHESIS #{h.rank}</span>{prec_badge}</div>
                     <span class="gcp-pill {c_pill}">{html.escape(h.confidence.upper())} CONFIDENCE</span>
                 </div>
-                <h4 style="margin:0.5rem 0 0.45rem 0;font-size:1.1rem;color:#202124;">{html.escape(h.title)}</h4>
+                <h4 style="margin:0.5rem 0 0.42rem 0;font-size:1.08rem;color:#202124;">{html.escape(h.title)}</h4>
                 <div class="gcp-row-line"><span class="gcp-section-tag">PATTERN EXPLAINED</span> {_highlight_text(h.unusual_patterns_explained, dyn_terms)}</div>
                 <div class="gcp-row-line"><span class="gcp-section-tag">MECHANISM</span> {_highlight_text(h.proposed_mechanism, dyn_terms)}</div>
                 <div class="gcp-row-line"><span class="gcp-section-tag">ARTIFACT GUARD</span> {_highlight_text(h.technical_confounder_check, dyn_terms)}</div>
@@ -834,104 +828,125 @@ if "last_report" in st.session_state:
                     f'<div class="exp-step">✓ {_highlight_text(ev_s, dyn_terms)}</div>'
                     for ev_s in h.supporting_evidence_across_blots
                 )
-                st.markdown(
-                    f'<div class="gcp-section-tag" style="margin-bottom:0.35rem;display:block;">SUPPORTING GEL PROOF</div>{ev_items_html}',
-                    unsafe_allow_html=True,
-                )
+                st.markdown(f'<div class="gcp-section-tag" style="margin-bottom:0.32rem;display:block;">SUPPORTING PROOF</div>{ev_items_html}', unsafe_allow_html=True)
             with col_t:
                 steps_html = "".join(
                     f'<div class="exp-step"><span class="gcp-pill pill-blue" style="padding:0.08rem 0.45rem;margin-right:0.4rem;">TEST {i_ex}</span> {_highlight_text(ex, dyn_terms)}</div>'
                     for i_ex, ex in enumerate(h.decisive_next_experiments, 1)
                 )
-                st.markdown(
-                    f'<div class="gcp-section-tag" style="margin-bottom:0.35rem;display:block;color:#1967D2;">DECISIVE WET-LAB EXPERIMENTS</div>{steps_html}',
-                    unsafe_allow_html=True,
-                )
-            st.markdown("<div style='height:0.35rem;'></div>", unsafe_allow_html=True)
+                st.markdown(f'<div class="gcp-section-tag" style="margin-bottom:0.32rem;display:block;color:#1967D2;">DECISIVE WET-LAB EXPERIMENTS</div>{steps_html}', unsafe_allow_html=True)
 
-    # ---- TAB 3: Gel Vision & Kinetic Plots ----
-    with tab_cv:
-        if workflow_mode.startswith("✨") and selected_preset_id == "brd1732":
-            full_fig_path = get_project_root() / "examples" / "brd1732" / "full_figure_brd1732.png"
-            if full_fig_path.exists():
-                with st.expander("🖼️ View Original Publication Figure (BRD1732 Panel a)", expanded=False):
-                    st.image(str(full_fig_path), width=700)
-
-        for b_analysis, fig in zip(ev.blots, figs):
+    # ---- TAB 3: Matched Historical Precedents & Searchable 51-Case Atlas ----
+    with tab_prec:
+        st.markdown("##### 🎯 Top Historical Serendipity Precedents Matched to Your Experiment")
+        for prec in ev.matched_precedents:
+            sim_pct = int(round(prec.similarity_score * 100))
             st.markdown(
-                f"""<div class="gcp-card" style="padding-bottom:0.6rem;">
-                <span class="gcp-pill pill-blue">{html.escape(b_analysis.gel_type)}</span>
-                <h4 style="margin:0.4rem 0 0.2rem 0;">{html.escape(b_analysis.title)}</h4>
+                f"""<div class="gcp-card gcp-card-prec">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;">
+                    <div>
+                        <span class="gcp-pill pill-purple">PRECEDENT #{prec.number}</span>
+                        <span class="gcp-pill pill-gray" style="margin-left:0.3rem;">{html.escape(prec.modality)}</span>
+                        <span class="gcp-pill pill-blue" style="margin-left:0.3rem;">{html.escape(prec.citation)}</span>
+                    </div>
+                    <div style="font-size:0.78rem;font-weight:600;color:#5F6368;">
+                        ANALOGY MATCH <b>{sim_pct}%</b>
+                        <span class="score-track"><span class="score-fill-purple" style="width:{sim_pct}%;display:block;"></span></span>
+                    </div>
+                </div>
+                <h4 style="margin:0.48rem 0 0.32rem 0;font-size:1.03rem;">{html.escape(prec.title)}</h4>
+                <div class="gcp-row-line"><span class="gcp-section-tag">WEIRD PATTERN</span> {_highlight_text(prec.weird_pattern_observed, dyn_terms)}</div>
+                <div class="gcp-row-line"><span class="gcp-section-tag">WHY NOT NOISE</span> {_highlight_text(prec.why_not_noise, dyn_terms)}</div>
+                <div class="gcp-row-line"><span class="gcp-section-tag">PARADIGM DISCOVERED</span> {_highlight_text(prec.breakthrough_paradigm, dyn_terms)}</div>
+                <div class="gcp-row-line" style="margin-bottom:0;"><span class="gcp-section-tag" style="color:#8430CE;">HISTORICAL ASSAY</span> {_highlight_text(prec.decisive_historical_assay, dyn_terms)}</div>
                 </div>""",
                 unsafe_allow_html=True,
             )
-            st.pyplot(fig, use_container_width=True)
 
-            for s in b_analysis.condition_shifts:
-                m1, m2, m3, m4 = st.columns(4)
-                m1.metric("Abundance Fold-Change", f"{s.total_signal_fold_change:.2f}×")
-                up_or_clv = (
-                    ", ".join(f"↑{k:.1f} kDa" for k in s.newly_induced_or_enriched_bands_kda)
-                    or ", ".join(f"↓{k:.1f} kDa" for k in s.cleavage_or_lower_bands_kda)
-                    or "None"
-                )
-                m2.metric("New / Enriched Species", up_or_clv)
-                m3.metric(
-                    "Upper / Canonical Ratio",
-                    f"{s.upper_to_canonical_ratio_treated:.3f}" if s.upper_to_canonical_ratio_treated is not None else "N/A",
-                    delta=f"{s.upper_ratio_delta:+.3f} vs Ctrl" if s.upper_ratio_delta is not None else None,
-                )
-                mob_str = (
-                    f"{s.canonical_mobility_shift_kda:+.2f} kDa ({s.canonical_mobility_shift_px:+.1f} px)"
-                    if s.canonical_mobility_shift_kda is not None and s.canonical_mobility_shift_px is not None
-                    else "0.00 kDa"
-                )
-                m4.metric("Monomer Mobility Shift", mob_str)
+        st.divider()
+        st.markdown("##### 📖 Explore All 51 Published Life-Science Serendipity Landmarks (`#0–#50`)")
+        f_col1, f_col2 = st.columns([1.6, 1.4])
+        q_str = f_col1.text_input("Search by keyword (e.g., `ubiquitin`, `hook`, `covalent`, `ribozyme`, `cleavage`)", value="")
+        fam_choices = ["All"] + sorted({p.family for p in HISTORICAL_SERENDIPITY_BANK})
+        fam_sel = f_col2.selectbox("Filter by Anomaly Family", fam_choices, index=0)
+        atlas_hits = search_precedents(query=q_str, family=fam_sel)
+        atlas_df = pd.DataFrame(
+            [
+                {
+                    "#": p.number,
+                    "Discovery": p.title,
+                    "Landmark Paper": p.citation,
+                    "Family": p.family,
+                    "Modality": p.modality,
+                    "Weird Pattern Observed": p.weird_pattern_observed,
+                    "Decisive Validation Assay": p.decisive_historical_assay,
+                }
+                for p in atlas_hits
+            ]
+        )
+        st.dataframe(atlas_df, use_container_width=True, hide_index=True)
 
-            with st.expander(f"📊 View Detailed Band & 2D Forensics Table — {b_analysis.title}", expanded=False):
-                rows = []
-                for ln in b_analysis.lanes:
-                    for b in ln.bands:
-                        rows.append(
-                            {
-                                "Lane": ln.label,
-                                "Condition": ln.condition,
-                                "Role": b.band_role,
-                                "MW (kDa)": b.estimated_kda,
-                                "ΔkDa": b.delta_kda_from_canonical,
-                                "y_norm": b.y_norm,
-                                "Norm. Signal": round(b.normalized_intensity, 5),
-                                "2D Core/Rim": b.hollow_center_ratio,
-                                "Bubble Void %": round(b.void_puncture_fraction * 100.0, 1),
-                                "Well Origin %": round(ln.well_origin_signal_fraction * 100.0, 1),
-                            }
-                        )
-                if rows:
-                    st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
-            st.divider()
+    # ---- TAB 4: Gel Vision, Centroid Symmetry & Multi-Assay Plots ----
+    with tab_cv:
+        if workflow_mode.startswith("✨") and selected_preset_id == "brd1732_natchembio_sar_ko":
+            nc_fig = get_project_root() / "examples" / "brd1732_natchembio" / "full_figure_natchembio.jpg"
+            if nc_fig.exists():
+                with st.expander("🖼️ View Full Nature Chemical Biology Multi-Panel Figure (Li et al., Panels a–f)", expanded=True):
+                    st.image(str(nc_fig), caption="Li et al., Nature Chemical Biology: Stereospecific & RNF19A/B–UBE2L3-dependent monoubiquitin centroid shift", width=860)
 
-    # ---- TAB 4: Artifact Forensics & Protocol QC ----
+        if ev.blots:
+            for b_analysis, fig in zip(ev.blots, figs[: len(ev.blots)]):
+                st.markdown(
+                    f"""<div class="gcp-card" style="padding-bottom:0.55rem;">
+                    <span class="gcp-pill pill-blue">{html.escape(b_analysis.gel_type)}</span>
+                    <h4 style="margin:0.38rem 0 0.2rem 0;">{html.escape(b_analysis.title)}</h4>
+                    </div>""",
+                    unsafe_allow_html=True,
+                )
+                st.pyplot(fig, use_container_width=True)
+
+                shift_rows = []
+                for s in b_analysis.condition_shifts:
+                    shift_rows.append(
+                        {
+                            "Condition": s.condition,
+                            "Role": s.perturbation_role,
+                            "Fold-Change": f"{s.total_signal_fold_change:.2f}×",
+                            "Upper/Canon Δ": f"{s.upper_ratio_delta:+.3f}" if s.upper_ratio_delta is not None else "0.000",
+                            "Centroid Δpx": s.canonical_mobility_shift_px,
+                            "Top Edge Δpx": s.top_edge_shift_px,
+                            "Bottom Edge Δpx": s.bottom_edge_shift_px,
+                            "Symmetry Ratio": s.centroid_vs_thickening_ratio,
+                            "Centroid vs. Thickening Verdict": s.centroid_shift_symmetry_verdict,
+                        }
+                    )
+                if shift_rows:
+                    st.caption("**Centroid-vs-Thickening Symmetry & SAR/KO Summary Table:**")
+                    st.dataframe(pd.DataFrame(shift_rows), use_container_width=True, hide_index=True)
+                st.divider()
+
+        if ev.multi_assay_dataset is not None and figs:
+            st.pyplot(figs[-1], use_container_width=True)
+            st.dataframe(pd.DataFrame([r.model_dump() for r in ev.multi_assay_dataset.records]), use_container_width=True, hide_index=True)
+
+    # ---- TAB 5: Artifact Forensics & Protocol QC ----
     with tab_qc:
         c_q1, c_q2 = st.columns(2)
         c_q1.markdown(
             f"""<div class="gcp-card" style="height:100%;">
-            <div class="gcp-section-tag">🔗 CROSS-GEL & PROTOCOL SYNTHESIS</div>
+            <div class="gcp-section-tag">🔗 CROSS-CONDITION SYNTHESIS</div>
             <div class="gcp-row-line">{_highlight_text(report.cross_blot_synthesis, dyn_terms)}</div>
             </div>""",
             unsafe_allow_html=True,
         )
         c_q2.markdown(
             f"""<div class="gcp-card" style="height:100%;">
-            <div class="gcp-section-tag">🛡️ 2D ARTIFACT FORENSICS VERDICT</div>
+            <div class="gcp-section-tag">🛡️ ARTIFACT & OVERLOADING VERDICT</div>
             <div class="gcp-row-line">{_highlight_text(report.artifact_vs_biology_judgment, dyn_terms)}</div>
             </div>""",
             unsafe_allow_html=True,
         )
-
-        st.markdown("##### Automated Pre-WB Protocol Checks")
-        all_flags = [("Cross-Blot", f) for f in ev.cross_blot_qc_flags] + [
-            (b.title, f) for b in ev.blots for f in b.qc_flags
-        ]
+        all_flags = [("Cross-Blot", f) for f in ev.cross_blot_qc_flags] + [(b.title, f) for b in ev.blots for f in b.qc_flags]
         for scope_lbl, flag in all_flags:
             p_c = "pill-green" if flag.severity == "info" else ("pill-amber" if flag.severity == "warning" else "pill-red")
             st.markdown(
@@ -942,24 +957,24 @@ if "last_report" in st.session_state:
                 unsafe_allow_html=True,
             )
 
-    # ---- TAB 5: JSON API & Report Export ----
+    # ---- TAB 6: Export ----
     with tab_export:
         md_report = format_markdown_report(report)
         evidence_json = ev.model_dump_json(indent=2)
         dl1, dl2 = st.columns(2)
         dl1.download_button(
-            "⬇️ Download Serendipity Lab Report (.md)",
+            "⬇️ Download v3.0 Serendipity Lab Report (.md)",
             data=md_report,
-            file_name="serendipity_hypothesis_report.md",
+            file_name="serendipity_v3_report.md",
             mime="text/markdown",
             use_container_width=True,
         )
         dl2.download_button(
-            "⬇️ Download Structured BlotEvidence JSON (.json)",
+            "⬇️ Download v3.0 BlotEvidence + Precedents JSON (.json)",
             data=evidence_json,
-            file_name="serendipity_blot_evidence.json",
+            file_name="serendipity_v3_evidence.json",
             mime="application/json",
             use_container_width=True,
         )
-        with st.expander("Inspect Raw `BlotEvidencePayload` JSON Schema", expanded=False):
+        with st.expander("Inspect Raw v3.0 `BlotEvidencePayload` JSON", expanded=False):
             st.json(ev.model_dump())

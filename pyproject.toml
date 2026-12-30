@@ -1,7 +1,7 @@
 [project]
 name = "wb-shift-agent"
-version = "0.2.1"
-description = "Scientific Serendipity Engine for Wet-Lab Biology: Automated Unusual Pattern, Anomaly Triage & Hypothesis Discovery from Western Blots"
+version = "0.3.0"
+description = "Serendipity Engine v3.0: General Life-Science Unusual Pattern, Gel/Multi-Assay Forensics & 51-Case Precedent-Guided Discovery"
 readme = "README.md"
 authors = [
     { name = "WeichengLite", email = "weicheng.olite@gmail.com" }
